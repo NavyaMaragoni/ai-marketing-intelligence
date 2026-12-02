@@ -57,3 +57,26 @@ def check_robots_txt(website_url):
             "allowed": None,
             "status_code": None
         }
+def analyze_heading_structure(headings):
+    h1_count = len(headings["h1"])
+    h2_count = len(headings["h2"])
+
+    empty_headings = []
+
+    for heading_type in ["h1", "h2", "h3"]:
+        for heading in headings[heading_type]:
+            if not heading.strip():
+                empty_headings.append(heading_type)
+
+    return {
+        "h1_count": h1_count,
+        "h2_count": h2_count,
+        "has_one_h1": h1_count == 1,
+        "has_h2": h2_count >= 1,
+        "empty_headings": empty_headings,
+        "passed": (
+            h1_count == 1
+            and h2_count >= 1
+            and len(empty_headings) == 0
+        )
+    }

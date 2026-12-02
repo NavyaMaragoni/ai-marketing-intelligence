@@ -1,7 +1,11 @@
 from unittest.mock import patch, Mock
 import requests
 from app.crawler import check_link, find_broken_links, parse_page
-from app.seo_metrics import analyze_title_and_description, check_robots_txt
+from app.seo_metrics import (
+    analyze_title_and_description,
+    check_robots_txt,
+    analyze_heading_structure
+)
 def test_valid_title_and_description():
     result = analyze_title_and_description(
         "Learn Python Programming Online",
@@ -210,3 +214,39 @@ def test_page_without_canonical_url():
     result = parse_page(html, "https://example.com/products")
 
     assert result["canonical_url"] is None
+def test_valid_heading_structure():
+    headings = {
+        "h1": ["Best Laptops"],
+        "h2": ["Budget Laptops"],
+        "h3": ["Laptops Under 40000"]
+    }
+
+    result = analyze_heading_structure(headings)
+
+    assert result["passed"] is True
+    assert result["h1_count"] == 1
+    assert result["h2_count"] == 1
+
+
+def test_multiple_h1_headings():
+    headings = {
+        "h1": ["First Heading", "Second Heading"],
+        "h2": ["Section"],
+        "h3": []
+    }
+
+    result = analyze_heading_structure(headings)
+
+    assert result["passed"] is False
+
+
+def test_missing_h2_heading():
+    headings = {
+        "h1": ["Main Heading"],
+        "h2": [],
+        "h3": []
+    }
+
+    result = analyze_heading_structure(headings)
+
+    assert result["passed"] is False

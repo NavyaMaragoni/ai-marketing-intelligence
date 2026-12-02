@@ -1,7 +1,11 @@
 import requests
 from bs4 import BeautifulSoup
 from urllib.parse import urljoin, urlparse, urldefrag
-from app.seo_metrics import analyze_title_and_description, check_robots_txt
+from app.seo_metrics import (
+    analyze_title_and_description,
+    check_robots_txt,
+    analyze_heading_structure
+)
 def normalize_url(url):
     parsed = urlparse(url)
 
@@ -162,10 +166,16 @@ def crawl_website(start_url, max_pages=10):
         page_data = parse_page(html, current_url)
         page_data["robots_txt"] = robots_result
 
+        
         page_data["seo_analysis"] = analyze_title_and_description(
             page_data["title"],
             page_data["meta_description"]
         )
+
+        page_data["heading_analysis"] = analyze_heading_structure(
+            page_data["headings"]
+        ) 
+
         page_data["url"] = current_url
 
         broken_links = find_broken_links(
