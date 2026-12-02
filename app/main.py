@@ -3,7 +3,9 @@ from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, HttpUrl
 from app.crawler import crawl_website
 import requests
-
+from urllib.parse import urlparse
+import socket
+from app.seo_metrics import check_robots_txt
 class AuditRequest(BaseModel):
     url: HttpUrl
 app = FastAPI()
@@ -11,6 +13,172 @@ app = FastAPI()
 @app.get("/")
 def home():
     return {"message": "AI Marketing Intelligence Assistant is running!"}
+def check_https_availability(website_url):
+    parsed_url = urlparse(website_url)
+
+    https_url = f"https://{parsed_url.netloc}/"
+
+    try:
+        response = requests.get(
+            https_url,
+            timeout=10,
+            allow_redirects=True,
+            stream=True
+        )
+
+        is_https = response.url.startswith("https://")
+
+        result = {
+            "available": is_https,
+            "status_code": response.status_code,
+            "final_url": response.url
+        }
+
+        response.close()
+        return result
+
+    except requests.RequestException:
+        return {
+            "available": False,
+            "status_code": None,
+            "final_url": None
+        }
+def check_sitemap_availability(website_url):
+    parsed_url = urlparse(website_url)
+
+    sitemap_url = (
+        f"{parsed_url.scheme}://{parsed_url.netloc}/sitemap.xml"
+    )
+
+    try:
+        response = requests.get(sitemap_url, timeout=10)
+
+        return {
+            "available": response.status_code == 200,
+            "url": sitemap_url,
+            "status_code": response.status_code
+        }
+
+    except requests.RequestException:
+        return {
+            "available": False,
+            "url": sitemap_url,
+            "status_code": None
+        }
+def check_server_availability(website_url):
+    try:
+        response = requests.get(
+            website_url,
+            timeout=10,
+            stream=True
+        )
+
+        result = {
+            "available": response.status_code < 500,
+            "status_code": response.status_code
+        }
+
+        response.close()
+        return result
+
+    except requests.RequestException:
+        return {
+            "available": False,
+            "status_code": None
+        }
+def check_dns_accessibility(website_url):
+    parsed_url = urlparse(website_url)
+    domain = parsed_url.hostname
+
+    try:
+        ip_address = socket.gethostbyname(domain)
+
+        return {
+            "accessible": True,
+            "domain": domain,
+            "ip_address": ip_address
+        }
+
+    except socket.gaierror:
+        return {
+            "accessible": False,
+            "domain": domain,
+            "ip_address": None
+        }
+def analyze_robots_configuration(website_url):
+    parsed_url = urlparse(website_url)
+    robots_url = f"{parsed_url.scheme}://{parsed_url.netloc}/robots.txt"
+
+    try:
+        response = requests.get(robots_url, timeout=10)
+
+        if response.status_code == 404:
+            return {
+                "available": False,
+                "status_code": 404,
+                "disallow_rules": 0,
+                "sitemap_declared": False
+            }
+
+        response.raise_for_status()
+
+        lines = response.text.splitlines()
+
+        disallow_rules = sum(
+            1 for line in lines
+            if line.strip().lower().startswith("disallow:")
+            and line.split(":", 1)[1].strip()
+        )
+
+        sitemap_declared = any(
+            line.strip().lower().startswith("sitemap:")
+            for line in lines
+        )
+
+        return {
+            "available": True,
+            "status_code": response.status_code,
+            "disallow_rules": disallow_rules,
+            "sitemap_declared": sitemap_declared
+        }
+
+    except requests.RequestException:
+        return {
+            "available": False,
+            "status_code": None,
+            "disallow_rules": None,
+            "sitemap_declared": None
+        }
+def build_technical_metrics(website_url):
+    https_result = check_https_availability(website_url)
+    sitemap_result = check_sitemap_availability(website_url)
+    server_result = check_server_availability(website_url)
+    dns_result = check_dns_accessibility(website_url)
+    robots_result = analyze_robots_configuration(website_url)
+
+    return {
+        "https": {
+            "status": "passed" if https_result["available"] else "failed",
+            "details": https_result
+        },
+        "sitemap": {
+            "status": "passed" if sitemap_result["available"] else "failed",
+            "details": sitemap_result
+        },
+        "server": {
+            "status": "passed" if server_result["available"] else "failed",
+            "details": server_result
+        },
+        "dns": {
+            "status": "passed" if dns_result["accessible"] else "failed",
+            "details": dns_result
+        },
+        "robots_txt": {
+            "status": "passed" if robots_result["available"] else "failed",
+            "details": robots_result
+        }
+    }
+
 def build_website_metrics(pages):
     crawled_pages = [
         page for page in pages
@@ -81,14 +249,34 @@ def audit_website(request: AuditRequest):
     website_url = str(request.url)
 
     try:
+        robots_result = check_robots_txt(website_url)
+
+        if robots_result["allowed"] is None:
+            raise HTTPException(
+                status_code=502,
+                detail="Unable to determine website crawling permissions."
+            )
+
+        # Mode 2: Crawling is disallowed
+        if robots_result["allowed"] is False:
+            metrics = build_technical_metrics(website_url)
+            score = calculate_seo_score(metrics)
+
+            return {
+                "website": website_url,
+                "audit_mode": "technical_audit",
+                "overall_score": score,
+                "metrics": metrics
+            }
+
+        # Mode 1: Crawling is allowed
         pages = crawl_website(website_url)
-
         metrics = build_website_metrics(pages)
-
         score = calculate_seo_score(metrics)
 
         return {
             "website": website_url,
+            "audit_mode": "seo_audit",
             "pages_crawled": len(pages),
             "overall_score": score,
             "metrics": metrics,

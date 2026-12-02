@@ -1,4 +1,6 @@
 from unittest.mock import patch, Mock
+from fastapi.testclient import TestClient
+from app.main import app
 import requests
 from app.crawler import check_link, find_broken_links, parse_page
 from app.seo_metrics import (
@@ -336,3 +338,36 @@ def test_seo_score_no_metrics_evaluated():
 
     assert result["score"] is None
     assert result["evaluated_metrics"] == 0
+def test_audit_uses_technical_mode_when_crawling_disallowed(monkeypatch):
+    monkeypatch.setattr(
+        "app.main.check_robots_txt",
+        lambda url: {"allowed": False}
+    )
+
+    technical_metrics = {
+        "https": {"status": "passed"},
+        "sitemap": {"status": "passed"},
+        "server": {"status": "passed"},
+        "dns": {"status": "passed"},
+        "robots_txt": {"status": "passed"}
+    }
+
+    monkeypatch.setattr(
+        "app.main.build_technical_metrics",
+        lambda url: technical_metrics
+    )
+
+    client = TestClient(app)
+
+    response = client.post(
+        "/audit",
+        json={"url": "https://example.com"}
+    )
+
+    assert response.status_code == 200
+
+    data = response.json()
+
+    assert data["audit_mode"] == "technical_audit"
+    assert data["overall_score"]["score"] == 100
+    assert "pages" not in data
