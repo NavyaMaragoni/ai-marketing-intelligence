@@ -1,6 +1,7 @@
 from unittest.mock import patch, Mock
+import requests
 from app.crawler import check_link, find_broken_links
-from app.seo_metrics import analyze_title_and_description
+from app.seo_metrics import analyze_title_and_description, check_robots_txt
 def test_valid_title_and_description():
     result = analyze_title_and_description(
         "Learn Python Programming Online",
@@ -86,3 +87,62 @@ def test_find_broken_links(mock_check):
     assert result[1]["status_code"] == 500
     assert result[0]["source_page"] == "https://example.com"
 
+@patch("app.seo_metrics.requests.get")
+def test_robots_txt_allows_crawling(mock_get):
+    mock_response = Mock()
+    mock_response.status_code = 200
+    mock_response.text = """
+    User-agent: *
+    Allow: /
+    """
+    mock_get.return_value = mock_response
+
+    result = check_robots_txt("https://example.com/")
+
+    assert result["exists"] is True
+    assert result["accessible"] is True
+    assert result["allowed"] is True
+    assert result["status_code"] == 200
+@patch("app.seo_metrics.requests.get")
+def test_robots_txt_blocks_crawling(mock_get):
+    mock_response = Mock()
+    mock_response.status_code = 200
+    mock_response.text = """
+    User-agent: *
+    Disallow: /
+    """
+    mock_get.return_value = mock_response
+
+    result = check_robots_txt("https://example.com/")
+
+    assert result["exists"] is True
+    assert result["accessible"] is True
+    assert result["allowed"] is False
+    assert result["status_code"] == 200
+@patch("app.seo_metrics.requests.get")
+def test_robots_txt_not_found(mock_get):
+    mock_response = Mock()
+    mock_response.status_code = 404
+    mock_get.return_value = mock_response
+
+    result = check_robots_txt("https://example.com/")
+
+    assert result["exists"] is False
+    assert result["accessible"] is True
+    assert result["allowed"] is True
+    assert result["status_code"] == 404
+@patch("app.seo_metrics.requests.get")
+def test_robots_txt_server_error(mock_get):
+    mock_response = Mock()
+    mock_response.status_code = 500
+    mock_response.raise_for_status.side_effect = requests.RequestException(
+        "Server error"
+    )
+    mock_get.return_value = mock_response
+
+    result = check_robots_txt("https://example.com/")
+
+    assert result["exists"] is None
+    assert result["accessible"] is False
+    assert result["allowed"] is None
+    assert result["status_code"] is None
