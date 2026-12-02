@@ -1,10 +1,12 @@
+import json
 import requests
 from bs4 import BeautifulSoup
 from urllib.parse import urljoin, urlparse, urldefrag
 from app.seo_metrics import (
     analyze_title_and_description,
     check_robots_txt,
-    analyze_heading_structure
+    analyze_heading_structure,
+    analyze_structured_data
 )
 def normalize_url(url):
     parsed = urlparse(url)
@@ -21,7 +23,20 @@ def fetch_page(url):
 
 def parse_page(html, base_url):
     soup = BeautifulSoup(html, "html.parser")
+    json_ld_scripts = soup.find_all(
+        "script",
+        attrs={"type": "application/ld+json"}
+    )
 
+    structured_data = []
+    invalid_json_count = 0
+
+    for script in json_ld_scripts:
+        try:
+            data = json.loads(script.string or script.get_text())
+            structured_data.append(data)
+        except json.JSONDecodeError:
+            invalid_json_count += 1
     title_tag = soup.find("title")
 
     if title_tag:
@@ -85,7 +100,9 @@ def parse_page(html, base_url):
 	"canonical_url": canonical_url,
         "headings": headings,
         "internal_links": internal_links,
-        "external_links": external_links
+        "external_links": external_links,
+        "structured_data": structured_data,
+        "invalid_json_count": invalid_json_count
     }
 def check_link(url):
     try:
@@ -175,7 +192,10 @@ def crawl_website(start_url, max_pages=10):
         page_data["heading_analysis"] = analyze_heading_structure(
             page_data["headings"]
         ) 
-
+        page_data["structured_data_analysis"] = analyze_structured_data(
+            page_data["structured_data"],
+            page_data["invalid_json_count"]
+        )
         page_data["url"] = current_url
 
         broken_links = find_broken_links(

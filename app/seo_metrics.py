@@ -80,3 +80,33 @@ def analyze_heading_structure(headings):
             and len(empty_headings) == 0
         )
     }
+def analyze_structured_data(structured_data, invalid_json_count):
+    schema_types = []
+
+    def extract_types(data):
+        if isinstance(data, dict):
+            schema_type = data.get("@type")
+
+            if schema_type:
+                if isinstance(schema_type, list):
+                    schema_types.extend(schema_type)
+                else:
+                    schema_types.append(schema_type)
+
+            for value in data.values():
+                extract_types(value)
+
+        elif isinstance(data, list):
+            for item in data:
+                extract_types(item)
+
+    for data in structured_data:
+        extract_types(data)
+
+    return {
+        "present": len(structured_data) > 0,
+        "valid_json_count": len(structured_data),
+        "invalid_json_count": invalid_json_count,
+        "schema_types": sorted(set(schema_types)),
+        "passed": len(schema_types) > 0 and invalid_json_count == 0
+    }

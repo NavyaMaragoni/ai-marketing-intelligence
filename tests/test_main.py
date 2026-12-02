@@ -4,7 +4,8 @@ from app.crawler import check_link, find_broken_links, parse_page
 from app.seo_metrics import (
     analyze_title_and_description,
     check_robots_txt,
-    analyze_heading_structure
+    analyze_heading_structure,
+    analyze_structured_data
 )
 def test_valid_title_and_description():
     result = analyze_title_and_description(
@@ -249,4 +250,39 @@ def test_missing_h2_heading():
 
     result = analyze_heading_structure(headings)
 
+    assert result["passed"] is False
+def test_valid_structured_data():
+    data = [
+        {
+            "@type": "Product",
+            "name": "Dell Inspiron",
+            "offers": {
+                "@type": "Offer",
+                "price": "55000"
+            }
+        }
+    ]
+
+    result = analyze_structured_data(data, 0)
+
+    assert result["present"] is True
+    assert result["schema_types"] == ["Offer", "Product"]
+    assert result["passed"] is True
+
+
+def test_invalid_structured_data():
+    result = analyze_structured_data([], 1)
+
+    assert result["present"] is False
+    assert result["invalid_json_count"] == 1
+    assert result["passed"] is False
+
+
+def test_structured_data_without_schema_type():
+    data = [{"name": "Example Website"}]
+
+    result = analyze_structured_data(data, 0)
+
+    assert result["present"] is True
+    assert result["schema_types"] == []
     assert result["passed"] is False
