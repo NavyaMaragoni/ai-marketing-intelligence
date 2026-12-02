@@ -5,7 +5,8 @@ from app.seo_metrics import (
     analyze_title_and_description,
     check_robots_txt,
     analyze_heading_structure,
-    analyze_structured_data
+    analyze_structured_data,
+    calculate_seo_score
 )
 def test_valid_title_and_description():
     result = analyze_title_and_description(
@@ -286,3 +287,52 @@ def test_structured_data_without_schema_type():
     assert result["present"] is True
     assert result["schema_types"] == []
     assert result["passed"] is False
+
+
+def test_seo_score_all_passed():
+    metrics = {
+        "title": {"status": "passed"},
+        "links": {"status": "passed"}
+    }
+
+    result = calculate_seo_score(metrics)
+
+    assert result["score"] == 100.0
+    assert result["evaluated_metrics"] == 2
+
+
+def test_seo_score_some_failed():
+    metrics = {
+        "title": {"status": "passed"},
+        "links": {"status": "failed"}
+    }
+
+    result = calculate_seo_score(metrics)
+
+    assert result["score"] == 50.0
+
+
+def test_seo_score_excludes_not_evaluated():
+    metrics = {
+        "title": {"status": "passed"},
+        "links": {"status": "failed"},
+        "headings": {"status": "not_evaluated"}
+    }
+
+    result = calculate_seo_score(metrics)
+
+    assert result["score"] == 50.0
+    assert result["evaluated_metrics"] == 2
+    assert result["total_metrics"] == 3
+
+
+def test_seo_score_no_metrics_evaluated():
+    metrics = {
+        "title": {"status": "not_evaluated"},
+        "links": {"status": "not_evaluated"}
+    }
+
+    result = calculate_seo_score(metrics)
+
+    assert result["score"] is None
+    assert result["evaluated_metrics"] == 0

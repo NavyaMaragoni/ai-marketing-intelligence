@@ -110,3 +110,33 @@ def analyze_structured_data(structured_data, invalid_json_count):
         "schema_types": sorted(set(schema_types)),
         "passed": len(schema_types) > 0 and invalid_json_count == 0
     }
+def calculate_seo_score(metrics):
+    evaluated_metrics = [
+        result
+        for result in metrics.values()
+        if result["status"] in ["passed", "failed"]
+    ]
+
+    if not evaluated_metrics:
+        return {
+            "score": None,
+            "evaluated_metrics": 0,
+            "total_metrics": len(metrics)
+        }
+
+    passed_count = sum(
+        1
+        for result in evaluated_metrics
+        if result["status"] == "passed"
+    )
+
+    score = round(
+        (passed_count / len(evaluated_metrics)) * 100,
+        2
+    )
+
+    return {
+        "score": score,
+        "evaluated_metrics": len(evaluated_metrics),
+        "total_metrics": len(metrics)
+    }
