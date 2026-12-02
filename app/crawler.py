@@ -19,8 +19,9 @@ def normalize_url(url):
 def fetch_page(url):
     response = requests.get(url, timeout=10)
 
-    return response.text
+    response.raise_for_status()
 
+    return response.text
 def parse_page(html, base_url):
     soup = BeautifulSoup(html, "html.parser")
     json_ld_scripts = soup.find_all(

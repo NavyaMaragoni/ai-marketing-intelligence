@@ -2,7 +2,7 @@ from unittest.mock import patch, Mock
 from fastapi.testclient import TestClient
 from app.main import app
 import requests
-from app.crawler import check_link, find_broken_links, parse_page
+from app.crawler import check_link, find_broken_links, parse_page, fetch_page
 from app.seo_metrics import (
     analyze_title_and_description,
     check_robots_txt,
@@ -200,8 +200,24 @@ def test_page_with_canonical_url():
     """
 
     result = parse_page(html, "https://example.com/products?source=facebook")
-
     assert result["canonical_url"] == "https://example.com/products"
+
+@patch("app.crawler.requests.get")
+def test_fetch_page_raises_error_for_failed_response(mock_get):
+    mock_response = Mock()
+
+    mock_response.raise_for_status.side_effect = requests.HTTPError(
+        "404 Client Error"
+    )
+
+    mock_get.return_value = mock_response
+
+    try:
+        fetch_page("https://example.com/missing")
+        assert False, "Expected HTTPError was not raised"
+    except requests.HTTPError:
+        assert True
+    
 
 def test_page_without_canonical_url():
     html = """
