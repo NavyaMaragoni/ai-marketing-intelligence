@@ -24,20 +24,22 @@ Audit results:
 {json.dumps(metrics, indent=2)}
 
 Your tasks:
-1. Identify problems in the audit results.
-2. Suggest up to 5 improvements.
-3. Arrange improvements by priority.
+1. Identify metrics whose status is "failed".
+2. Suggest improvements ONLY for failed metrics.
+3. Arrange suggestions by priority, from highest to lowest.
 4. Explain each suggestion in simple English.
 5. Explain why each improvement matters.
 
-Rules:
+Strict rules:
 - Use only the supplied audit results.
-- Do not invent problems or measurements.
+- NEVER recommend improvements for metrics with status "passed".
+- Ignore metrics with status "not_evaluated".
+- Do not invent problems, measurements, or missing information.
 - Do not calculate or change the SEO score.
-- Do not treat unevaluated metrics as failures.
-- Give practical suggestions.
+- Suggest fewer than 5 improvements if fewer than 5 metrics have failed.
+- If no metrics have failed, clearly state that no improvements are required based on the evaluated metrics.
+- Give practical and actionable suggestions.
 """
-
     response = client.models.generate_content(
         model="gemini-3.5-flash-lite",
         contents=prompt
