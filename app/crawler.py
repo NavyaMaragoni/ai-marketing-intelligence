@@ -61,7 +61,18 @@ def parse_page(html, base_url):
     }
 def check_link(url):
     try:
-        response = requests.get(url, timeout=10)
+        response = requests.head(
+            url,
+            timeout=10,
+            allow_redirects=True
+        )
+
+        if response.status_code == 405 or response.status_code == 501:
+            response = requests.get(
+                url,
+                timeout=10,
+                allow_redirects=True
+            )
 
         return response.status_code
 
