@@ -211,6 +211,9 @@ def build_website_metrics(pages):
     # 3. Indexability
     indexability_passed = all(
         not page["noindex"]
+        and page["canonical_url"] is not None
+        and urlparse(page["canonical_url"]).netloc
+            == urlparse(page["url"]).netloc
         for page in crawled_pages
     )
 

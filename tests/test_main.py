@@ -414,3 +414,25 @@ def test_audit_returns_error_when_crawl_permission_unknown(mock_robots):
     assert "Unable to determine website crawling permissions" in (
         response.json()["detail"]
     )
+from app.main import build_website_metrics
+
+
+def test_indexability_fails_without_canonical_url():
+    pages = [
+        {
+            "noindex": False,
+            "canonical_url": None,
+            "url": "https://example.com/products",
+            "seo_analysis": {
+                "title": {"passed": True},
+                "meta_description": {"passed": True}
+            },
+            "broken_links": [],
+            "heading_analysis": {"passed": True},
+            "structured_data_analysis": {"passed": True}
+        }
+    ]
+
+    result = build_website_metrics(pages)
+
+    assert result["indexability"]["status"] == "failed"
