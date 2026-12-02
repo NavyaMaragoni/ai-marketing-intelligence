@@ -1,5 +1,6 @@
 import json
 import requests
+from concurrent.futures import ThreadPoolExecutor
 from bs4 import BeautifulSoup
 from urllib.parse import urljoin, urlparse, urldefrag
 from app.seo_metrics import (
@@ -17,7 +18,13 @@ def normalize_url(url):
     return parsed.geturl()
 
 def fetch_page(url):
-    response = requests.get(url, timeout=10)
+    response = requests.get(
+        url,
+        headers={
+            "User-Agent": "AI-Marketing-Intelligence-Bot/1.0 (SEO audit tool)"
+        },
+        timeout=10
+    )
 
     response.raise_for_status()
 
@@ -52,7 +59,7 @@ def parse_page(html, base_url):
     all_links = [
         normalize_url(urldefrag(urljoin(base_url, tag.get("href"))).url)
         for tag in soup.find_all("a", href=True)
-    ]    
+    ]
 
     base_domain = urlparse(base_url).netloc
 
@@ -64,7 +71,7 @@ def parse_page(html, base_url):
             internal_links.append(link)
         else:
             external_links.append(link)
-    
+
     description_tag = soup.find("meta", attrs={"name": "description"})
 
     if description_tag:
@@ -106,16 +113,22 @@ def parse_page(html, base_url):
         "invalid_json_count": invalid_json_count
     }
 def check_link(url):
+    headers = {
+        "User-Agent": "AI-Marketing-Intelligence-Bot/1.0 (SEO audit tool)"
+    }
+
     try:
         response = requests.head(
             url,
+            headers=headers,
             timeout=10,
             allow_redirects=True
         )
 
-        if response.status_code == 405 or response.status_code == 501:
+        if response.status_code in [403, 405, 501]:
             response = requests.get(
                 url,
+                headers=headers,
                 timeout=10,
                 allow_redirects=True
             )
@@ -124,12 +137,15 @@ def check_link(url):
 
     except requests.RequestException:
         return None
+
 def find_broken_links(internal_links, source_page):
     broken_links = []
+    internal_links = list(dict.fromkeys(internal_links))[:30]
 
-    for link in internal_links:
-        status_code = check_link(link)
+    with ThreadPoolExecutor(max_workers=10) as executor:
+        results = executor.map(check_link, internal_links)
 
+    for link, status_code in zip(internal_links, results):
         if status_code is not None and status_code >= 400:
             broken_links.append({
                 "url": link,
@@ -138,6 +154,7 @@ def find_broken_links(internal_links, source_page):
             })
 
     return broken_links
+
 def analyze_page(url):
     html = fetch_page(url)
 
@@ -184,7 +201,7 @@ def crawl_website(start_url, max_pages=10):
         page_data = parse_page(html, current_url)
         page_data["robots_txt"] = robots_result
 
-        
+
         page_data["seo_analysis"] = analyze_title_and_description(
             page_data["title"],
             page_data["meta_description"]
@@ -192,7 +209,7 @@ def crawl_website(start_url, max_pages=10):
 
         page_data["heading_analysis"] = analyze_heading_structure(
             page_data["headings"]
-        ) 
+        )
         page_data["structured_data_analysis"] = analyze_structured_data(
             page_data["structured_data"],
             page_data["invalid_json_count"]

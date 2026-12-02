@@ -23,7 +23,13 @@ def check_robots_txt(website_url):
     robots_url = f"{parsed_url.scheme}://{parsed_url.netloc}/robots.txt"
 
     try:
-        response = requests.get(robots_url, timeout=10)
+        response = requests.get(
+            robots_url,
+            headers={
+                "User-Agent": "AI-Marketing-Intelligence-Bot/1.0 (SEO audit tool)"
+            },
+            timeout=10
+        )
 
         if response.status_code == 404:
             return {
