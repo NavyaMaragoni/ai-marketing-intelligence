@@ -371,3 +371,46 @@ def test_audit_uses_technical_mode_when_crawling_disallowed(monkeypatch):
     assert data["audit_mode"] == "technical_audit"
     assert data["overall_score"]["score"] == 100
     assert "pages" not in data
+@patch("app.main.build_technical_metrics")
+@patch("app.main.check_robots_txt")
+def test_audit_uses_technical_mode_when_crawling_disallowed(
+    mock_robots,
+    mock_metrics
+):
+    mock_robots.return_value = {
+        "allowed": False
+    }
+
+    mock_metrics.return_value = {
+        "https": {"status": "passed"},
+        "sitemap": {"status": "failed"}
+    }
+
+    client = TestClient(app)
+
+    response = client.post(
+        "/audit",
+        json={"url": "https://example.com"}
+    )
+
+    assert response.status_code == 200
+    assert response.json()["audit_mode"] == "technical_audit"
+    assert "https" in response.json()["metrics"]
+    assert "sitemap" in response.json()["metrics"]
+@patch("app.main.check_robots_txt")
+def test_audit_returns_error_when_crawl_permission_unknown(mock_robots):
+    mock_robots.return_value = {
+        "allowed": None
+    }
+
+    client = TestClient(app)
+
+    response = client.post(
+        "/audit",
+        json={"url": "https://example.com"}
+    )
+
+    assert response.status_code == 502
+    assert "Unable to determine website crawling permissions" in (
+        response.json()["detail"]
+    )
