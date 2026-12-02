@@ -1,6 +1,6 @@
 from unittest.mock import patch, Mock
 import requests
-from app.crawler import check_link, find_broken_links
+from app.crawler import check_link, find_broken_links, parse_page
 from app.seo_metrics import analyze_title_and_description, check_robots_txt
 def test_valid_title_and_description():
     result = analyze_title_and_description(
@@ -146,3 +146,67 @@ def test_robots_txt_server_error(mock_get):
     assert result["accessible"] is False
     assert result["allowed"] is None
     assert result["status_code"] is None
+def test_page_with_noindex():
+    html = """
+    <html>
+        <head>
+            <title>Example Page</title>
+            <meta name="robots" content="noindex, nofollow">
+        </head>
+        <body>
+            <h1>Welcome</h1>
+        </body>
+    </html>
+    """
+
+    result = parse_page(html, "https://example.com/")
+
+    assert result["noindex"] is True
+def test_page_without_noindex():
+    html = """
+    <html>
+        <head>
+            <title>Example Page</title>
+            <meta name="robots" content="index, follow">
+        </head>
+        <body>
+            <h1>Welcome</h1>
+        </body>
+    </html>
+    """
+
+    result = parse_page(html, "https://example.com/")
+
+    assert result["noindex"] is False
+def test_page_with_canonical_url():
+    html = """
+    <html>
+        <head>
+            <title>Products</title>
+            <link rel="canonical" href="https://example.com/products">
+        </head>
+        <body>
+            <h1>Our Products</h1>
+        </body>
+    </html>
+    """
+
+    result = parse_page(html, "https://example.com/products?source=facebook")
+
+    assert result["canonical_url"] == "https://example.com/products"
+
+def test_page_without_canonical_url():
+    html = """
+    <html>
+        <head>
+            <title>Products</title>
+        </head>
+        <body>
+            <h1>Our Products</h1>
+        </body>
+    </html>
+    """
+
+    result = parse_page(html, "https://example.com/products")
+
+    assert result["canonical_url"] is None

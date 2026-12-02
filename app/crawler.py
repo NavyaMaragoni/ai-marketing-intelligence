@@ -1,7 +1,7 @@
 import requests
 from bs4 import BeautifulSoup
 from urllib.parse import urljoin, urlparse, urldefrag
-from app.seo_metrics import analyze_title_and_description
+from app.seo_metrics import analyze_title_and_description, check_robots_txt
 def normalize_url(url):
     parsed = urlparse(url)
 
@@ -51,10 +51,34 @@ def parse_page(html, base_url):
         description = description_tag.get("content")
     else:
         description = None
+    robots_tag = soup.find(
+        "meta",
+        attrs={"name": lambda value: value and value.lower() in ["robots", "googlebot"]}
+    )
+
+    if robots_tag:
+        robots_content = robots_tag.get("content", "").lower()
+        noindex = "noindex" in robots_content.replace(",", " ").split()
+    else:
+        noindex = False
+    canonical_tag = soup.find(
+        "link",
+        attrs={"rel": lambda value: value and "canonical" in value}
+    )
+
+    if canonical_tag:
+        canonical_url = urljoin(
+            base_url,
+            canonical_tag.get("href", "")
+        )
+    else:
+        canonical_url = None
 
     return {
         "title": title,
         "meta_description": description,
+        "noindex": noindex,
+	"canonical_url": canonical_url,
         "headings": headings,
         "internal_links": internal_links,
         "external_links": external_links
@@ -121,14 +145,22 @@ def crawl_website(start_url, max_pages=10):
             continue
 
         visited.add(current_url)
+        robots_result = check_robots_txt(current_url)
 
+        if robots_result["allowed"] is False:
+            results.append({
+                "url": current_url,
+                "robots_txt": robots_result,
+                "crawl_skipped": True
+            })
+            continue
         try:
             html = fetch_page(current_url)
         except requests.RequestException:
             continue
 
         page_data = parse_page(html, current_url)
-        
+        page_data["robots_txt"] = robots_result
 
         page_data["seo_analysis"] = analyze_title_and_description(
             page_data["title"],
