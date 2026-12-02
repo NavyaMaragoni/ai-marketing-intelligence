@@ -1,21 +1,37 @@
-from app.seo_metrics import calculate_seo_score
+
+import socket
+import requests
+
+from urllib.parse import urlparse
+
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, HttpUrl
+
 from app.crawler import crawl_website
-import requests
-from urllib.parse import urlparse
-import socket
-from app.seo_metrics import check_robots_txt
+from app.seo_metrics import calculate_seo_score, check_robots_txt
+from app.llm_recommendations import generate_recommendations
+
+
 class AuditRequest(BaseModel):
     url: HttpUrl
+
+
 app = FastAPI()
+
 
 @app.get("/")
 def home():
-    return {"message": "AI Marketing Intelligence Assistant is running!"}
+    return {
+        "message": "AI Marketing Intelligence Assistant is running!"
+    }
+
+
+# -------------------------------
+# Technical SEO Checks
+# -------------------------------
+
 def check_https_availability(website_url):
     parsed_url = urlparse(website_url)
-
     https_url = f"https://{parsed_url.netloc}/"
 
     try:
@@ -43,6 +59,8 @@ def check_https_availability(website_url):
             "status_code": None,
             "final_url": None
         }
+
+
 def check_sitemap_availability(website_url):
     parsed_url = urlparse(website_url)
 
@@ -65,6 +83,8 @@ def check_sitemap_availability(website_url):
             "url": sitemap_url,
             "status_code": None
         }
+
+
 def check_server_availability(website_url):
     try:
         response = requests.get(
@@ -86,6 +106,8 @@ def check_server_availability(website_url):
             "available": False,
             "status_code": None
         }
+
+
 def check_dns_accessibility(website_url):
     parsed_url = urlparse(website_url)
     domain = parsed_url.hostname
@@ -105,9 +127,14 @@ def check_dns_accessibility(website_url):
             "domain": domain,
             "ip_address": None
         }
+
+
 def analyze_robots_configuration(website_url):
     parsed_url = urlparse(website_url)
-    robots_url = f"{parsed_url.scheme}://{parsed_url.netloc}/robots.txt"
+
+    robots_url = (
+        f"{parsed_url.scheme}://{parsed_url.netloc}/robots.txt"
+    )
 
     try:
         response = requests.get(robots_url, timeout=10)
@@ -149,6 +176,8 @@ def analyze_robots_configuration(website_url):
             "disallow_rules": None,
             "sitemap_declared": None
         }
+
+
 def build_technical_metrics(website_url):
     https_result = check_https_availability(website_url)
     sitemap_result = check_sitemap_availability(website_url)
@@ -178,6 +207,11 @@ def build_technical_metrics(website_url):
             "details": robots_result
         }
     }
+
+
+# -------------------------------
+# SEO Metrics
+# -------------------------------
 
 def build_website_metrics(pages):
     crawled_pages = [
@@ -213,7 +247,7 @@ def build_website_metrics(pages):
         not page["noindex"]
         and page["canonical_url"] is not None
         and urlparse(page["canonical_url"]).netloc
-            == urlparse(page["url"]).netloc
+        == urlparse(page["url"]).netloc
         for page in crawled_pages
     )
 
@@ -247,6 +281,33 @@ def build_website_metrics(pages):
             "status": "passed" if structured_data_passed else "failed"
         }
     }
+
+
+# -------------------------------
+# AI Recommendations
+# -------------------------------
+
+def get_ai_recommendations(metrics, audit_mode):
+    try:
+        return {
+            "status": "generated",
+            "content": generate_recommendations(metrics, audit_mode)
+        }
+
+    except Exception:
+        return {
+            "status": "unavailable",
+            "message": (
+                "AI recommendations are temporarily unavailable. "
+                "The audit metrics and score are still available."
+            )
+        }
+
+
+# -------------------------------
+# Main Audit API
+# -------------------------------
+
 @app.post("/audit")
 def audit_website(request: AuditRequest):
     website_url = str(request.url)
@@ -262,20 +323,35 @@ def audit_website(request: AuditRequest):
 
         # Mode 2: Crawling is disallowed
         if robots_result["allowed"] is False:
+
             metrics = build_technical_metrics(website_url)
+
             score = calculate_seo_score(metrics)
+
+            recommendations = get_ai_recommendations(
+                metrics,
+                "technical_audit"
+            )
 
             return {
                 "website": website_url,
                 "audit_mode": "technical_audit",
                 "overall_score": score,
-                "metrics": metrics
+                "metrics": metrics,
+                "recommendations": recommendations
             }
 
         # Mode 1: Crawling is allowed
         pages = crawl_website(website_url)
+
         metrics = build_website_metrics(pages)
+
         score = calculate_seo_score(metrics)
+
+        recommendations = get_ai_recommendations(
+            metrics,
+            "seo_audit"
+        )
 
         return {
             "website": website_url,
@@ -283,8 +359,12 @@ def audit_website(request: AuditRequest):
             "pages_crawled": len(pages),
             "overall_score": score,
             "metrics": metrics,
+            "recommendations": recommendations,
             "pages": pages
         }
+
+    except HTTPException:
+        raise
 
     except requests.RequestException as error:
         raise HTTPException(
