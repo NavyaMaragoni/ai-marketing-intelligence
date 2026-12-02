@@ -5,6 +5,8 @@ import requests
 from urllib.parse import urlparse
 
 from fastapi import FastAPI, HTTPException
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, HttpUrl
 
 from app.crawler import crawl_website
@@ -17,13 +19,13 @@ class AuditRequest(BaseModel):
 
 
 app = FastAPI()
+FRONTEND_DIR = "frontend"
+app.mount("/static", StaticFiles(directory=f"{FRONTEND_DIR}/static"), name="static")
 
 
 @app.get("/")
 def home():
-    return {
-        "message": "AI Marketing Intelligence Assistant is running!"
-    }
+    return FileResponse(f"{FRONTEND_DIR}/index.html")
 
 
 # -------------------------------

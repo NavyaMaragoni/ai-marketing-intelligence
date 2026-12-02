@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Marketing Intelligence Assistant</title>
+    <link rel="stylesheet" href="/static/style.css">
+    <script src="/static/script.js" defer></script>
+</head>
+<body>
+    <header class="header">
+        <div class="container">
+            <h1>AI Marketing Intelligence</h1>
+            <p>Analyze your website and discover opportunities to improve it.</p>
+        </div>
+    </header>
+
+    <main class="container">
+        <section class="hero">
+            <h2>Website SEO Audit</h2>
+            <p>Enter your website URL to get an SEO and technical analysis.</p>
+
+            <form id="audit-form">
+                <label for="website-url">Website URL</label>
+                <div class="input-group">
+                    <input
+                        type="url"
+                        id="website-url"
+                        placeholder="https://example.com"
+                        required
+                    >
+                    <button type="submit" id="analyze-button">
+                        Analyze Website
+                    </button>
+                </div>
+            </form>
+
+            <p id="loading-message" hidden>Analyzing your website. Please wait...</p>
+            <p id="error-message" class="error" hidden></p>
+        </section>
+
+        <section id="results-section" hidden>
+            <h2>Audit Results</h2>
+
+            <div class="score-card">
+                <h3>Overall Score</h3>
+                <p id="overall-score">--</p>
+                <p id="audit-mode"></p>
+            </div>
+
+            <div id="metrics-container">
+                <h3>Website Metrics</h3>
+                <div id="metrics-list" class="metrics-grid"></div>
+            </div>
+
+            <div class="recommendations-card">
+                <h3>AI Recommendations</h3>
+                <p id="recommendations-status"></p>
+                <div id="recommendations-content"></div>
+            </div>
+        </section>
+    </main>
+
+    <footer>
+        <p>AI Marketing Intelligence Assistant</p>
+    </footer>
+</body>
+</html>
