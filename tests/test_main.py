@@ -452,3 +452,49 @@ def test_indexability_fails_without_canonical_url():
     result = build_website_metrics(pages)
 
     assert result["indexability"]["status"] == "failed"
+
+
+def test_technical_audit_includes_ai_recommendations(monkeypatch):
+    technical_metrics = {
+        "https": {"status": "passed"},
+        "sitemap": {"status": "failed"}
+    }
+
+    monkeypatch.setattr(
+        "app.main.check_robots_txt",
+        lambda url: {"allowed": False}
+    )
+
+    monkeypatch.setattr(
+        "app.main.build_technical_metrics",
+        lambda url: technical_metrics
+    )
+
+    mock_generate = Mock(return_value="Improve your sitemap configuration.")
+
+    monkeypatch.setattr(
+        "app.main.generate_recommendations",
+        mock_generate
+    )
+
+    client = TestClient(app)
+
+    response = client.post(
+        "/audit",
+        json={"url": "https://example.com"}
+    )
+
+    assert response.status_code == 200
+
+    data = response.json()
+
+    assert data["audit_mode"] == "technical_audit"
+    assert data["recommendations"]["status"] == "generated"
+    assert data["recommendations"]["content"] == (
+        "Improve your sitemap configuration."
+    )
+
+    mock_generate.assert_called_once_with(
+        technical_metrics,
+        "technical_audit"
+    )
