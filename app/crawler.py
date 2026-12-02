@@ -1,6 +1,14 @@
 import requests
 from bs4 import BeautifulSoup
-from urllib.parse import urljoin, urlparse
+from urllib.parse import urljoin, urlparse, urldefrag
+def normalize_url(url):
+    parsed = urlparse(url)
+
+    if not parsed.path:
+        parsed = parsed._replace(path="/")
+
+    return parsed.geturl()
+
 def fetch_page(url):
     response = requests.get(url, timeout=10)
 
@@ -21,9 +29,9 @@ def parse_page(html, base_url):
         "h3": [tag.get_text(strip=True) for tag in soup.find_all("h3")]
     }
     all_links = [
-        urljoin(base_url, tag.get("href"))
+        normalize_url(urldefrag(urljoin(base_url, tag.get("href"))).url)
         for tag in soup.find_all("a", href=True)
-    ]
+    ]    
 
     base_domain = urlparse(base_url).netloc
 
@@ -86,3 +94,46 @@ def analyze_page(url):
 
     return page_data
 
+def crawl_website(start_url, max_pages=10):
+    visited = set()
+    start_url = normalize_url(start_url)
+    to_visit = [start_url]
+    results = []
+
+    base_domain = urlparse(start_url).netloc
+
+    while to_visit and len(visited) < max_pages:
+        current_url = to_visit.pop(0)
+
+        if current_url in visited:
+            continue
+
+        visited.add(current_url)
+
+        try:
+            html = fetch_page(current_url)
+        except requests.RequestException:
+            continue
+
+        page_data = parse_page(html, current_url)
+
+        page_data["url"] = current_url
+
+        broken_links = find_broken_links(
+            page_data["internal_links"],
+            current_url
+        )
+
+        page_data["broken_links"] = broken_links
+
+        results.append(page_data)
+
+        for link in page_data["internal_links"]:
+            if (
+                urlparse(link).netloc == base_domain
+                and link not in visited
+                and link not in to_visit
+            ):
+                to_visit.append(link)
+
+    return results
