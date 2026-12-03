@@ -454,10 +454,26 @@ def test_indexability_fails_without_canonical_url():
     assert result["indexability"]["status"] == "failed"
 
 
+
 def test_technical_audit_includes_ai_recommendations(monkeypatch):
     technical_metrics = {
         "https": {"status": "passed"},
         "sitemap": {"status": "failed"}
+    }
+
+    pagespeed_results = {
+        "mobile": {
+            "performance_score": 90,
+            "lcp": {"value_ms": 2000, "status": "good"},
+            "inp": {"value_ms": None, "status": "not_available"},
+            "cls": {"value": 0, "status": "good"}
+        },
+        "desktop": {
+            "performance_score": 100,
+            "lcp": {"value_ms": 500, "status": "good"},
+            "inp": {"value_ms": None, "status": "not_available"},
+            "cls": {"value": 0, "status": "good"}
+        }
     }
 
     monkeypatch.setattr(
@@ -470,7 +486,14 @@ def test_technical_audit_includes_ai_recommendations(monkeypatch):
         lambda url: technical_metrics
     )
 
-    mock_generate = Mock(return_value="Improve your sitemap configuration.")
+    monkeypatch.setattr(
+        "app.main.get_pagespeed_results",
+        lambda url: pagespeed_results
+    )
+
+    mock_generate = Mock(
+        return_value="Improve your sitemap configuration."
+    )
 
     monkeypatch.setattr(
         "app.main.generate_recommendations",
@@ -496,5 +519,8 @@ def test_technical_audit_includes_ai_recommendations(monkeypatch):
 
     mock_generate.assert_called_once_with(
         technical_metrics,
-        "technical_audit"
+        "technical_audit",
+        pagespeed_results
     )
+
+    assert data["pagespeed"] == pagespeed_results

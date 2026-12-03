@@ -75,7 +75,95 @@ function displayMetrics(metrics) {
         metricsList.appendChild(card);
     });
 }
+function displayPageSpeed(data) {
+    const mobileContainer = document.getElementById("mobile-pagespeed");
+    const desktopContainer = document.getElementById("desktop-pagespeed");
 
+    mobileContainer.replaceChildren();
+    desktopContainer.replaceChildren();
+
+    function createCard(strategy, results) {
+        const card = document.createElement("div");
+        card.className = "pagespeed-card";
+
+        const heading = document.createElement("h4");
+        heading.textContent = `${strategy} Performance`;
+
+        card.appendChild(heading);
+
+        if (results.status === "unavailable") {
+            const message = document.createElement("p");
+            message.textContent = results.message || "Performance data unavailable.";
+            card.appendChild(message);
+            return card;
+        }
+
+        const score = document.createElement("p");
+        score.className = "pagespeed-score";
+        score.textContent = results.performance_score !== null
+            ? `${results.performance_score}/100`
+            : "Not available";
+
+        card.appendChild(score);
+
+        const measurements = [
+            {
+                name: "LCP",
+                value: results.lcp?.value_ms,
+                unit: "ms",
+                status: results.lcp?.status
+            },
+            {
+                name: "INP",
+                value: results.inp?.value_ms,
+                unit: "ms",
+                status: results.inp?.status
+            },
+            {
+                name: "CLS",
+                value: results.cls?.value,
+                unit: "",
+                status: results.cls?.status
+            }
+        ];
+
+        measurements.forEach(metric => {
+            const item = document.createElement("div");
+            item.className = "pagespeed-metric";
+
+            const label = document.createElement("strong");
+            label.textContent = metric.name;
+
+            const value = document.createElement("p");
+            value.textContent = metric.value !== null &&
+                metric.value !== undefined
+                ? `${metric.value} ${metric.unit}`
+                : "Not available";
+
+            const status = document.createElement("p");
+            const statusValue = metric.status || "not_available";
+            status.className = `pagespeed-status status-${statusValue}`;
+            status.textContent = statusValue.replaceAll("_", " ");
+
+            item.append(label, value, status);
+            card.appendChild(item);
+        });
+
+        return card;
+    }
+
+    ["mobile", "desktop"].forEach(strategy => {
+        const results = data?.[strategy];
+
+        const container = strategy === "mobile"
+            ? mobileContainer
+            : desktopContainer;
+
+        if (results) {
+            container.appendChild(createCard(strategy, results));
+        }
+    });
+}
 
 function displayResults(data) {
     resultsSection.hidden = false;
@@ -96,7 +184,7 @@ function displayResults(data) {
     }`;
 
     displayMetrics(data.metrics);
-
+    displayPageSpeed(data.pagespeed);
     const recommendations = data.recommendations || {};
 
     recommendationsStatus.textContent =

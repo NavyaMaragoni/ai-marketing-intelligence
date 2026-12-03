@@ -12,7 +12,7 @@ from pydantic import BaseModel, HttpUrl
 from app.crawler import crawl_website
 from app.seo_metrics import calculate_seo_score, check_robots_txt
 from app.llm_recommendations import generate_recommendations
-
+from app.pagespeed import analyze_pagespeed
 
 class AuditRequest(BaseModel):
     url: HttpUrl
@@ -289,11 +289,15 @@ def build_website_metrics(pages):
 # AI Recommendations
 # -------------------------------
 
-def get_ai_recommendations(metrics, audit_mode):
+def get_ai_recommendations(metrics, audit_mode, pagespeed_results):
     try:
         return {
             "status": "generated",
-            "content": generate_recommendations(metrics, audit_mode)
+            "content": generate_recommendations(
+                metrics,
+                audit_mode,
+                pagespeed_results
+            )
         }
 
     except Exception:
@@ -305,14 +309,30 @@ def get_ai_recommendations(metrics, audit_mode):
             )
         }
 
-
 # -------------------------------
 # Main Audit API
 # -------------------------------
 
+def get_pagespeed_results(website_url):
+    results = {}
+
+    for strategy in ["mobile", "desktop"]:
+        try:
+            results[strategy] = analyze_pagespeed(
+                website_url,
+                strategy
+            )
+        except Exception:
+            results[strategy] = {
+                "status": "unavailable",
+                "message": "PageSpeed analysis is temporarily unavailable."
+            }
+
+    return results
 @app.post("/audit")
 def audit_website(request: AuditRequest):
     website_url = str(request.url)
+    pagespeed_results = get_pagespeed_results(website_url)
 
     try:
         robots_result = check_robots_txt(website_url)
@@ -332,7 +352,8 @@ def audit_website(request: AuditRequest):
 
             recommendations = get_ai_recommendations(
                 metrics,
-                "technical_audit"
+                "technical_audit",
+                pagespeed_results
             )
 
             return {
@@ -340,6 +361,7 @@ def audit_website(request: AuditRequest):
                 "audit_mode": "technical_audit",
                 "overall_score": score,
                 "metrics": metrics,
+                "pagespeed": pagespeed_results,
                 "recommendations": recommendations
             }
 
@@ -352,7 +374,8 @@ def audit_website(request: AuditRequest):
 
         recommendations = get_ai_recommendations(
             metrics,
-            "seo_audit"
+            "seo_audit",
+            pagespeed_results
         )
 
         return {
@@ -361,6 +384,7 @@ def audit_website(request: AuditRequest):
             "pages_crawled": len(pages),
             "overall_score": score,
             "metrics": metrics,
+                "pagespeed": pagespeed_results,
             "recommendations": recommendations,
             "pages": pages
         }
