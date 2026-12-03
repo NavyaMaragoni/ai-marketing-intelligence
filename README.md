@@ -1,257 +1,411 @@
-# 🎬 CineCloud — Movie Ticket Booking App
+# AI Marketing Intelligence Assistant
 
-A full-stack, production-ready movie ticket booking platform built with **React Native (Expo)** and **AWS Serverless Architecture**. Similar to BookMyShow.
+## 1. Project Overview
 
----
+The **AI Marketing Intelligence Assistant** is a web application that analyzes websites and helps identify areas that need improvement.
 
-## 📁 Project Structure
+It checks important SEO factors, measures website performance using Google PageSpeed Insights, and uses Gemini AI to generate recommendations based on the audit results.
 
+The application supports two audit modes:
+
+- **SEO Audit:** Used when the website allows crawling. It analyzes website pages and evaluates five SEO metrics.
+- **Technical Audit:** Used when normal crawling is not allowed. It performs the available technical checks without crawling the website.
+
+The goal of this project is to bring website analysis and AI-powered suggestions together in one place.
+
+## 2. Project Objectives
+
+The main objectives of this project are:
+
+- Understand how website crawling works.
+- Identify common SEO issues automatically.
+- Evaluate website performance on mobile and desktop.
+- Generate useful recommendations using Gemini AI.
+- Present audit results through a simple web interface.
+- Understand how a frontend, backend, external APIs, and AI services work together.
+
+## 3. Key Features
+
+| Feature | Description |
+|---|---|
+| Website Analysis | Accepts a website URL and starts an audit. |
+| Website Crawling | Visits accessible pages and extracts relevant information. |
+| SEO Analysis | Evaluates five important SEO metrics. |
+| Technical Audit | Performs supported technical checks when normal crawling is unavailable. |
+| PageSpeed Analysis | Measures mobile and desktop performance using Google PageSpeed Insights. |
+| AI Recommendations | Uses Gemini AI to suggest improvements based on audit results. |
+| Audit Dashboard | Displays scores, results, and recommendations in the frontend. |
+
+## 4. Technologies Used
+
+The project uses the following technologies and services:
+
+| Technology | Purpose | Documentation |
+|---|---|---|
+| Python | Main programming language | [Python Documentation](https://docs.python.org/3/) |
+| FastAPI | Builds the backend API | [FastAPI Documentation](https://fastapi.tiangolo.com/) |
+| HTML | Creates the frontend structure | [HTML Guide](https://developer.mozilla.org/en-US/docs/Web/HTML) |
+| CSS | Styles the frontend | [CSS Guide](https://developer.mozilla.org/en-US/docs/Web/CSS) |
+| JavaScript | Handles frontend interactions | [JavaScript Guide](https://developer.mozilla.org/en-US/docs/Web/JavaScript) |
+| Beautiful Soup | Extracts information from HTML pages | [Beautiful Soup Documentation](https://www.crummy.com/software/BeautifulSoup/bs4/doc/) |
+| Requests | Sends HTTP requests to websites and APIs | [Requests Documentation](https://requests.readthedocs.io/) |
+| Google PageSpeed Insights | Measures website performance | [PageSpeed API Documentation](https://developers.google.com/speed/docs/insights/v5/get-started) |
+| Gemini AI | Generates recommendations from audit results | [Gemini API Documentation](https://ai.google.dev/gemini-api/docs) |
+| Pytest | Runs automated tests | [Pytest Documentation](https://docs.pytest.org/) |
+
+## 5. System Architecture
+
+The application follows a simple frontend-backend architecture.
+
+The frontend accepts the website URL and sends it to the FastAPI backend. The backend performs the audit by using the crawler, SEO analysis modules, PageSpeed Insights API, and Gemini AI service.
+
+The final results are sent back to the frontend and displayed to the user.
+
+```mermaid
+flowchart TD
+    A["User"] --> B["Frontend"]
+    B --> C["FastAPI Backend"]
+    C --> D["Website Crawler"]
+    C --> E["Technical Audit"]
+    D --> F["SEO Analysis"]
+    F --> G["SEO Score"]
+    C --> H["Google PageSpeed Insights"]
+    G --> I["Gemini AI"]
+    E --> I
+    H --> I
+    I --> J["AI Recommendations"]
+    J --> K["Audit Results"]
+    K --> B
 ```
-cinecloud/
-├── frontend/                         # React Native (Expo) app
-│   ├── app.json                      # Expo config
-│   ├── babel.config.js               # Module aliases (@screens, @hooks, etc.)
-│   ├── tsconfig.json
-│   └── src/
-│       ├── app/                      # Expo Router file-based navigation
-│       │   ├── _layout.tsx           # Root layout (Redux + Amplify setup)
-│       │   ├── (auth)/               # Auth screens (login, signup, otp)
-│       │   ├── (tabs)/               # Main tab navigator
-│       │   ├── movie/[id].tsx        # Movie details
-│       │   ├── theatre/[movieId].tsx # Theatre & show selection
-│       │   ├── seats/[showId].tsx    # Seat selection
-│       │   ├── payment/[showId].tsx  # Payment + BNPL
-│       │   └── ticket/[bookingId].tsx# Booking confirmation + QR
-│       ├── components/
-│       │   ├── common/               # Button, Input, Header, Badge, etc.
-│       │   ├── seat/                 # SeatMap, SeatLegend, GenderIndicator
-│       │   ├── payment/              # PaymentOptions, BNPLCard
-│       │   └── chatbot/              # ChatBubble, QuickReplies
-│       ├── store/
-│       │   ├── index.ts              # Redux store + persist config
-│       │   └── slices/
-│       │       ├── authSlice.ts      # User auth state
-│       │       ├── moviesSlice.ts    # Movies list + search
-│       │       ├── bookingSlice.ts   # Active booking flow
-│       │       ├── bnplSlice.ts      # BNPL credit state
-│       │       └── chatSlice.ts      # Chatbot messages
-│       ├── services/
-│       │   ├── api.ts                # Axios wrapper (auto JWT injection)
-│       │   └── websocket.ts          # Real-time seat updates
-│       ├── constants/
-│       │   ├── theme.ts              # Colors, typography, spacing, seat config
-│       │   └── awsConfig.ts          # Amplify + Cognito config
-│       └── types/index.ts            # All TypeScript interfaces
+
+## 6. Project Folder Structure
+
+The project is organized into separate folders so that each part has a clear responsibility.
+
+```text
+ai-marketing-intelligence/
 │
-└── backend/                          # AWS Serverless (Lambda + DynamoDB)
-    ├── serverless.yml                # Infrastructure as Code (all AWS resources)
-    ├── layers/shared/nodejs/
-    │   └── utils.ts                  # Shared: DB client, response helpers, auth verify
-    └── functions/
-        ├── auth/handler.ts           # GET/PUT /auth/profile
-        ├── movies/handler.ts         # GET /movies, /movies/{id}, /movies/search
-        ├── theatres/handler.ts       # GET /theatres, /theatres/{id}
-        ├── shows/handler.ts          # GET /shows
-        ├── seats/
-        │   ├── handler.ts            # GET/POST seats, lock/unlock (atomic TTL)
-        │   └── websocket.ts          # WebSocket: real-time seat broadcasting
-        ├── bookings/handler.ts       # POST/GET /bookings, cancel
-        ├── payments/handler.ts       # Razorpay initiate + verify
-        ├── bnpl/handler.ts           # BNPL status, book, pay, daily reminders
-        ├── qrcode/handler.ts         # QR generation + S3 upload
-        ├── chatbot/handler.ts        # AWS Lex + fulfillment handler
-        └── notifications/handler.ts  # SES email + SNS SMS
+├── app/
+│   ├── __init__.py
+│   ├── main.py
+│   ├── crawler.py
+│   ├── seo_metrics.py
+│   ├── pagespeed.py
+│   ├── llm_recommendations.py
+│   └── validation.py
+│
+├── frontend/
+│   ├── index.html
+│   └── static/
+│       ├── style.css
+│       └── script.js
+│
+├── tests/
+│   ├── conftest.py
+│   ├── test_main.py
+│   ├── test_llm_recommendations.py
+│   ├── test_link_checking.py
+│   ├── test_scoring_and_validation.py
+│   ├── test_evidence.py
+│   └── test_api_validation.py
+│
+├── .env
+├── .gitignore
+├── requirements.txt
+├── AI_USAGE.md
+├── DECISIONS.md
+├── RESULTS.md
+└── README.md
 ```
 
----
+### What each part does
 
-## 🚀 Getting Started
+- **app/main.py:** Main application file. It defines the FastAPI application and handles audit requests.
+- **app/crawler.py:** Visits accessible website pages and extracts website information.
+- **app/seo_metrics.py:** Evaluates SEO metrics and calculates the overall SEO score.
+- **app/validation.py:** Rejects URLs that point to localhost or private network addresses before any request is made.
+- **app/pagespeed.py:** Communicates with the Google PageSpeed Insights API and processes performance results.
+- **app/llm_recommendations.py:** Sends audit information to Gemini AI and processes its recommendations.
+- **frontend/:** Contains the HTML, CSS, and JavaScript files used to build the user interface.
+- **tests/:** Contains automated tests for the backend, link checking, scoring, URL validation, and AI recommendation functionality.
+- **.env:** Stores API keys and other environment variables. This file should not be committed to Git.
+- **requirements.txt:** Lists the Python packages required to run the project.
 
-### Prerequisites
-- Node.js 20+
-- Expo CLI: `npm install -g expo-cli`
-- AWS CLI configured: `aws configure`
-- Serverless Framework: `npm install -g serverless`
+## 7. How the Application Works
 
-### Step 1 — Clone & Install
+The application starts when a user enters a website URL in the frontend.
+
+The frontend sends the URL to the backend through an API request. The backend checks whether normal website crawling is allowed and selects the appropriate audit mode.
+
+After the audit, the application collects available performance information, generates AI recommendations, and returns the results to the frontend.
+
+### 7.1 Two Audit Modes
+
+The application supports two different audit modes because not every website allows automated crawling.
+
+![Two Audit Modes in AI Marketing Intelligence](docs/images/two-audit-modes.png)
+
+**SEO Audit — Crawling Allowed**
+
+When the website allows crawling:
+
+1. The crawler visits accessible website pages.
+2. It extracts information such as page titles, meta descriptions, headings, links, and structured data.
+3. The SEO module evaluates five SEO metrics.
+4. The application calculates an overall SEO score.
+
+**Technical Audit — Crawling Not Allowed**
+
+When normal crawling is not allowed:
+
+1. The application does not perform the normal website crawling process.
+2. It performs the supported technical checks.
+3. It reports the available technical results.
+4. SEO metrics that cannot be evaluated are reported accordingly.
+
+Both audit modes can use PageSpeed Insights for mobile and desktop performance analysis and Gemini AI for recommendations based on the available results.
+
+## 8. Website Crawling and SEO Analysis
+
+### What is website crawling?
+
+Website crawling is the process of visiting web pages and collecting information from them.
+
+Search engines use crawlers to discover and understand website content. In this project, the crawler is used to collect information required for SEO analysis.
+
+The crawler extracts information such as:
+
+- Page title
+- Meta description
+- Heading tags
+- Internal and external links
+- Structured data
+
+The extracted information is passed to the SEO analysis module.
+
+### SEO Metrics
+
+The application evaluates five SEO metrics.
+
+| Metric | What it checks |
+|---|---|
+| Title and Description | Checks whether pages have appropriate title tags and meta descriptions. |
+| Broken Internal Links | Checks whether internal links point to unavailable pages. Every error is confirmed with a second request before it is reported. |
+| Indexability | Checks signals such as robots.txt, noindex directives, and canonical tags. |
+| Heading Structure | Checks the structure and use of heading tags. |
+| Structured Data | Checks whether structured data is present. |
+
+Each metric produces an evaluation result.
+
+Each metric gets two results:
+
+- **Status:** `passed` only if every crawled page passes (strict).
+- **Score (0-100):** the percentage of pages that pass. For broken links it is 100 minus the percentage of unique internal links that are broken.
+
+The **overall SEO score** is the weighted average of the five metric scores. The weights are my own judgement because the assignment gives no formula:
+
+| Metric | Weight |
+| --- | ---: |
+| Title and Description | 25 |
+| Broken Internal Links | 25 |
+| Indexability | 20 |
+| Heading Structure | 15 |
+| Structured Data | 15 |
+
+The score is calculated by the application's code. Gemini never produces or changes any number. The score is separate from the PageSpeed performance score.
+
+In technical audit mode (when crawling is not allowed) the score is simply the share of technical checks that passed, and the response marks this with `"method": "pass_count"`.
+
+## 9. PageSpeed Analysis and Core Web Vitals
+
+A website can have good SEO information but still provide a poor experience if it loads slowly.
+
+To evaluate website performance, the application uses the **Google PageSpeed Insights API**.
+
+It sends separate requests for:
+
+- Mobile performance
+- Desktop performance
+
+The API provides Lighthouse performance information and relevant loading metrics.
+
+### Performance Metrics
+
+| Metric | Meaning | Good | Needs Improvement | Poor |
+|---|---|---:|---:|---:|
+| LCP | Measures how quickly the largest visible content element loads. | ≤ 2.5s | > 2.5s to 4s | > 4s |
+| INP | Measures how quickly a page responds to user interactions. | ≤ 200ms | > 200ms to 500ms | > 500ms |
+| CLS | Measures unexpected layout movement while a page loads. | ≤ 0.1 | > 0.1 to 0.25 | > 0.25 |
+
+**Note:** INP is reported as unavailable in the current implementation because the lab data used by this project does not provide a real-user INP measurement. The application does not treat an unavailable INP value as a failed metric.
+
+The PageSpeed performance score and the SEO score are displayed separately.
+
+More information: [Understanding Core Web Vitals](https://web.dev/articles/vitals).
+
+## 10. AI-Powered Recommendations
+
+The project uses **Google Gemini AI** to generate recommendations based on the audit results.
+
+The backend sends the available SEO results, audit mode, and PageSpeed information to Gemini. For an SEO audit it also sends the facts measured by the crawler for the pages that failed (for example, title lengths), so the recommendations can name real pages. Gemini is asked for a short list of at most five actions.
+
+The AI is instructed to focus on actual problems instead of generating unnecessary suggestions.
+
+For example:
+
+- Failed SEO metrics can receive improvement suggestions.
+- Poor performance results can receive performance suggestions.
+- Passed metrics are not treated as problems.
+- Unavailable metrics are not treated as failures.
+
+The recommendations help users understand what needs attention and what they can improve.
+
+The AI generates suggestions, but it does not change the audit scores.
+
+## 11. Frontend
+
+The frontend provides a simple interface for interacting with the application.
+
+It is built using HTML, CSS, and JavaScript.
+
+The user can:
+
+1. Enter a website URL.
+2. Start the audit.
+3. View the audit mode and SEO results, including a table of title and description lengths for every crawled page.
+4. Check mobile and desktop performance.
+5. Read the AI-generated recommendations.
+
+JavaScript communicates with the FastAPI backend and updates the page with the returned results.
+
+## 12. Installation and Setup
+
+Follow these steps to run the project locally.
+
+### Step 1: Clone the repository
+
 ```bash
-git clone https://github.com/your-org/cinecloud.git
-cd cinecloud
-npm run install:all
+git clone https://github.com/NavyaMaragoni/ai-marketing-intelligence.git
 ```
 
-### Step 2 — Deploy Backend to AWS
-```bash
-cd backend
-cp .env.example .env
-# Edit .env if needed, then:
-npx serverless deploy --stage dev
-
-# After deploy, note the outputs:
-# - UserPoolId   → EXPO_PUBLIC_COGNITO_USER_POOL_ID
-# - UserPoolClientId → EXPO_PUBLIC_COGNITO_CLIENT_ID
-# - ApiUrl       → EXPO_PUBLIC_API_URL
-```
-
-### Step 3 — Configure Frontend
-```bash
-cd frontend
-cp .env.example .env
-# Fill in values from Step 2 outputs
-```
-
-### Step 4 — Start the App
-```bash
-cd frontend
-npx expo start
-# Press 'a' for Android emulator, 'i' for iOS simulator
-```
-
-### Step 5 — Run Backend Locally (Optional)
-```bash
-cd backend
-npx serverless offline start
-# API available at http://localhost:3001
-```
-
----
-
-## 🗄️ DynamoDB Schema
-
-### Users Table
-| Field | Type | Description |
-|-------|------|-------------|
-| id (PK) | String | UUID |
-| email | String | GSI |
-| phone | String | GSI |
-| name | String | Display name |
-| gender | String | male/female/other — used for seat indicator |
-| bnplLimit | Number | Default ₹2,000 |
-| bnplUsed | Number | Current used credit |
-| cognitoSub | String | Cognito user sub |
-
-### Seats Table
-| Field | Type | Description |
-|-------|------|-------------|
-| showId (PK) | String | Show ID |
-| seatId (SK) | String | e.g. "A1", "G12" |
-| status | String | AVAILABLE / HELD / BOOKED / UNAVAILABLE |
-| category | String | SILVER / GOLD / PREMIUM / RECLINER |
-| price | Number | Seat price in INR |
-| heldBy | String | userId (during lock) |
-| heldUntil | Number | Unix timestamp — **TTL field** (auto-expires) |
-| bookedByGender | String | male/female — for gender indicator |
-
-### BNPL Table
-| Field | Type | Description |
-|-------|------|-------------|
-| id (PK) | String | UUID |
-| userId | String | GSI |
-| bookingId | String | Linked booking |
-| amount | Number | Amount owed |
-| dueDate | String | YYYY-MM-DD |
-| status | String | PENDING / PAID / OVERDUE / PARTIAL |
-| lateFee | Number | 2% per month if overdue |
-
----
-
-## 🔐 Authentication Flow
-
-1. User signs up with email + password via Cognito
-2. Cognito sends OTP to email/phone
-3. User confirms OTP → account verified
-4. Login returns `accessToken`, `idToken`, `refreshToken`
-5. Every API request includes `Authorization: Bearer <idToken>`
-6. Lambda extracts userId from `requestContext.authorizer.claims.sub`
-
----
-
-## 💺 Seat Locking Flow (Double-Booking Prevention)
-
-```
-User selects seats → POST /shows/{id}/seats/lock
-     ↓
-DynamoDB TransactWrite (atomic — all or nothing)
-     ↓
-Condition: status must be AVAILABLE
-     ↓
-If any seat taken → 409 Conflict → user told to reselect
-     ↓
-If all available → status = HELD, heldUntil = now + 300s
-     ↓
-DynamoDB TTL auto-clears after 5 minutes if not booked
-     ↓
-WebSocket broadcasts SEAT_HELD to all other users on this show
-     ↓
-User completes payment → status = BOOKED (permanent)
-     ↓
-WebSocket broadcasts SEAT_BOOKED with gender metadata
-```
-
----
-
-## 💳 BNPL Flow
-
-1. User checks BNPL eligibility (GET /bnpl/status)
-2. If eligible (credit available + no overdues) → see "Pay with BNPL" option
-3. On booking confirmation → POST /bnpl/book creates BNPL record with due date
-4. Booking is CONFIRMED immediately (no payment required now)
-5. EventBridge runs daily Lambda → marks overdue, sends reminders
-6. User pays via app → POST /bnpl/pay updates record to PAID/PARTIAL
-
----
-
-## 🤖 Chatbot Setup (AWS Lex)
-
-1. Go to AWS Console → Amazon Lex V2
-2. Create Bot named `CineCloudBot`
-3. Add Intents:
-   - `BookTicket` — slots: Movie (AMAZON.Movie), Date (AMAZON.Date), City (AMAZON.City)
-   - `ShowMovies` — sample utterances: "what's playing", "show movies", "now showing"
-   - `MyBookings` — "my tickets", "booking history", "my bookings"
-   - `Help` — "help", "what can you do"
-   - `CancelBooking` — "cancel my ticket"
-   - `BNPLInfo` — "what is BNPL", "book now pay later"
-4. Set Lambda as fulfillment hook → `functions/chatbot/handler.lexFulfillment`
-5. Copy Bot ID + Alias ID → set in backend `.env`
-
----
-
-## 🧪 Testing
+### Step 2: Open the project directory
 
 ```bash
-# Backend unit tests
-cd backend && npm test
-
-# Frontend component tests
-cd frontend && npm test
-
-# Integration test (local)
-cd backend && npx serverless offline start
-# Then run Postman collection from /docs/postman/
+cd ai-marketing-intelligence
 ```
 
----
-
-## 📦 Deployment
+### Step 3: Create a virtual environment
 
 ```bash
-# Dev
-cd backend && npx serverless deploy --stage dev
-
-# Production
-cd backend && npx serverless deploy --stage prod
-
-# Frontend (EAS Build)
-cd frontend && npx eas build --platform all --profile production
+python3 -m venv venv
 ```
 
----
+### Step 4: Activate the virtual environment
 
-## 🛡️ Security Notes
+```bash
+source venv/bin/activate
+```
 
-- All Lambda functions verify JWT tokens via Cognito authorizer
-- Seat gender info is stored but never exposed in list APIs — only shown visually (no name/personal data)
-- DynamoDB TTL auto-expires seat locks — no cleanup Lambda needed
-- S3 QR codes are public-read but contain only an opaque booking ID (no personal data in URL)
-- BNPL credit decisions are server-side only — never trust client-sent credit amounts
+### Step 5: Install the required packages
+
+```bash
+pip install -r requirements.txt
+```
+
+### Step 6: Configure API keys
+
+Create a `.env` file in the project's root directory.
+
+Add your API keys:
+
+```env
+GEMINI_API_KEY=your_gemini_api_key
+PAGESPEED_API_KEY=your_pagespeed_api_key
+```
+
+You can obtain the required keys from:
+
+- [Google AI Studio — Gemini API](https://aistudio.google.com/apikey)
+- [Google Cloud Console](https://console.cloud.google.com/)
+
+Keep your API keys private. Do not upload the `.env` file to GitHub.
+
+## 13. How to Run the Application
+
+Make sure the virtual environment is activated.
+
+Start the FastAPI server using:
+
+```bash
+uvicorn app.main:app --reload
+```
+
+Once the server starts, open the following address in your browser:
+
+**Application:** http://127.0.0.1:8000
+
+**API Documentation:** http://127.0.0.1:8000/docs
+
+Enter a website URL in the application to start an audit.
+
+## 14. How to Run Tests
+
+The project uses Pytest for automated testing.
+
+Run the following command from the project root directory:
+
+```bash
+python -m pytest -v
+```
+
+The tests cover important application functionality, including API behaviour and AI recommendation generation.
+
+At the time of writing, all **59 tests pass**. The tests never call the real PageSpeed or Gemini APIs (see `tests/conftest.py`).
+
+## 15. Sample Audit Results
+
+The application was tested using `https://example.com`.
+
+The following is an example of the results from one test run. Actual results may vary depending on the website and API response.
+
+| Result | Example Output |
+|---|---|
+| Audit Mode | SEO Audit |
+| Pages Crawled | 1 |
+| SEO Score             | Varies by run (see RESULTS.md for the GitHub audit) |
+| Broken Internal Links | Passed |
+| Mobile Performance | 100 |
+| Desktop Performance | 100 |
+| LCP | Good on mobile and desktop |
+| CLS | Good on mobile and desktop |
+| INP | Not available |
+
+Gemini generated recommendations for the SEO metrics that failed and did not treat the unavailable INP value as a failure.
+
+## 16. Limitations and Future Improvements
+
+Known limits of the current version:
+
+- Only the first 10 pages are crawled, so the results describe a sample of the website.
+- The crawler reads raw HTML and does not run JavaScript.
+- Some websites return 400 or 403 to automated requests. Each failing link is confirmed with a normal GET request, but a site that blocks bots can still be reported as having broken links.
+- URLs that point to `localhost` or private IP addresses are rejected. Public domain names that resolve to private addresses are not checked.
+
+The current version provides basic website crawling, SEO analysis, performance measurement, and AI recommendations. There are still areas where the project can be improved.
+
+Possible future improvements include:
+
+- Improving crawler support for websites with JavaScript-rendered content.
+- Adding more SEO checks.
+- Improving handling of websites that block automated requests.
+- Adding historical audit reports to compare website performance over time.
+- Providing more detailed explanations for each SEO issue.
+- Improving the dashboard with visual reports and charts.
+
+## 17. Conclusion
+
+The AI Marketing Intelligence Assistant brings website crawling, SEO analysis, performance measurement, and AI-powered recommendations into one application.
+
+Building this project provided practical experience with Python, FastAPI, web scraping, external API integration, frontend development, automated testing, and Git.
+
+It also demonstrates how different technologies can work together to solve a real-world website analysis problem.
