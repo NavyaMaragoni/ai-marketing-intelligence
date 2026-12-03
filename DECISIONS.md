@@ -1,26 +1,33 @@
 # DECISIONS.md
 
-## 1. Assumptions I made, and why
+# Project Decisions and Assumptions
 
-1. **Crawl at most 10 pages.** A website has no natural end, and every page's links are also checked, so 10 keeps one audit to a few minutes. The result is a sample, not the whole site.
-2. **"Internal link" means the same host, ignoring a leading `www.`.** `blog.site.com` counts as external. This is a simple rule I can explain, but it is a judgement.
-3. **Title and meta description are measured per page.** The metric only *passes* if every page passes, but its *score* is the percentage of pages that pass, so one bad page is not scored like ten bad pages.
-4. **The overall score is a weighted average of five percentages:** title/meta 25, broken links 25, indexability 20, headings 15, structured data 15. The two metrics the assignment requires get the most weight. The weights are my own judgement; there is no official formula. The code calculates the score and Gemini never touches it.
-5. **A link is broken if it returns 4xx/5xx or cannot be reached.** HEAD is faster, but some servers answer it wrongly, so any HEAD error is confirmed with a normal GET first. Every unique link is checked once and reported on each page where it was found.
-6. **Polite crawling:** robots.txt is obeyed, with a 0.2 s delay and 5 parallel link checks.
-7. **Unavailable data is not a failure.** If a metric cannot be evaluated it is marked `not_evaluated` and left out of the score.
-8. **Local and private addresses are rejected** (HTTP 422), so the app cannot be used to make our server call internal addresses.
+## 1. Assumptions Made and Why
 
-## 2. Unclear or missing in the brief, and how I resolved it
+The assignment defined the main objective and two mandatory SEO metrics, but some implementation details were left to my judgement. I made the following assumptions:
 
-- **No score formula:** I designed the weighted one above.
-- **"For each page" vs one answer for the site:** I report both, per page and a site-level status plus percentage.
-- **How much of the site to crawl:** a 10-page limit.
-- **Sites that block bots** (GitHub answered some requests with 400/403): I added a technical-audit mode and report these cases honestly instead of calling the site broken.
-- **Which three extra metrics:** I chose indexability, heading structure and structured data.
+1. **Crawling restrictions should not stop the entire audit.** The assignment expects the application to crawl a product website, but it does not explain how to handle websites that restrict automated access. I decided to introduce two audit modes: an SEO audit when crawling is allowed and a technical audit when normal crawling is not possible. This allows the application to provide useful findings instead of failing completely.
 
-## 3. Three choices I would most want to revisit
+2. **Unavailable metrics should not automatically be treated as failures.** I assumed that a metric should only be evaluated when sufficient information is available. This prevents websites with restricted access or missing data from receiving misleading results.
 
-1. **The three extra metrics.** The brief welcomes AI-search signals, and I did not include one beyond structured data. I would add whether robots.txt allows AI crawlers such as GPTBot.
-2. **The weights.** They are reasonable guesses, not tested against real search results.
-3. **Scope.** PageSpeed and the technical-audit mode were not asked for and they add complexity. A 10-page sample also limits how far the GitHub results can be trusted.
+3. **The overall SEO score should be calculated by the application, not the LLM.** The assignment explicitly requires metric values and the overall score to come from the crawler. Therefore, I kept metric evaluation and score calculation separate from AI-generated recommendations.
+
+4. **Performance analysis can provide additional value to marketers.** Although PageSpeed analysis was not one of the five required SEO metrics, I decided to include mobile and desktop performance results to provide additional technical insights.
+
+## 2. Unclear or Missing Requirements and How I Resolved Them
+
+- **The three additional SEO metrics:** The assignment allowed me to choose these based on their importance to a marketing team. I selected Indexability, Heading Structure, and Structured Data because they provide useful information about search engine accessibility, content organization, and structured information.
+
+- **Overall SEO score calculation:** The assignment required a score but did not prescribe a calculation formula. I implemented a score based on the five evaluated SEO metrics, keeping the calculation within the application rather than allowing the LLM to generate it.
+
+- **Websites that restrict crawling:** The assignment did not specify an alternative approach for these websites. I proposed a separate technical audit mode that performs supported checks without normal page crawling.
+
+- **AI recommendation behaviour:** The assignment required a short, prioritised action list but did not define how the LLM should handle passed or unavailable metrics. I refined the recommendation logic to focus on failed SEO metrics and genuine performance problems.
+
+## 3. Three Decisions I Would Revisit
+
+1. **The SEO metrics selected:** I chose Indexability, Heading Structure, and Structured Data as the three additional metrics. With more time, I would evaluate whether other marketing-focused signals, such as image optimization or internal linking quality, would provide greater value.
+
+2. **The scoring approach:** I used the five evaluated SEO metrics to calculate the overall score. I would revisit the scoring formula to explore whether different metrics should carry different weights based on their importance to search visibility and business outcomes.
+
+3. **The crawling and performance approach:** I would improve crawler reliability when websites have access restrictions and investigate additional ways to collect real-user performance data, particularly INP, which is not available from the current lab analysis.

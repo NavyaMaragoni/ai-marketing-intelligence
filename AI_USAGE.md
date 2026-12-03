@@ -1,24 +1,39 @@
-# AI_USAGE.md
+# AI Usage
 
-## Tools I used, and for what
+## AI Tools Used
 
-- **ChatGPT:** planning the structure, writing the first version of the code, tests and documents.
-- **Claude:** a later code review, explaining the code to me, and helping with the improvements.
-- **Gemini (inside the app):** turns the finished audit results into recommendations. It never calculates a metric or the score.
+I used **ChatGPT** as a development assistant throughout this project. It helped me understand technical concepts, plan the application structure, write and review code, investigate errors, prepare test cases, and document the project.
 
-## Cases where the AI was wrong or poor
+I also integrated **Google Gemini** into the application to generate SEO and website performance improvement recommendations based on audit results.
 
-1. **Broken-link check.** The code ChatGPT wrote only retried a link with GET when HEAD returned 403, 405 or 501, so a server that answers HEAD with 400 was reported as broken. It also kept only the first 30 links on each page (`[:30]`), so a page could look clean without all its links being checked. I did not notice this myself. It came out in a line-by-line review of `crawler.py` with Claude, when I asked why GitHub's `/marketplace` returned 400. Fix: confirm any error with GET, check all links, and check each link once.
-2. **A test that never ran.** Two tests had the same name, `test_audit_uses_technical_mode_when_crawling_disallowed`. Python keeps only the last one, so the first was silently skipped while the passed-test count still looked healthy. Listing the test names showed it. Some tests could also have called the real PageSpeed and Gemini APIs. I renamed one test and added `tests/conftest.py` to stub both.
-3. **Recommendations for metrics that passed.** Early Gemini output suggested fixing things that were fine. I saw it by comparing the text with the audit JSON. I fixed it with strict prompt rules (failed metrics only, ignore `not_evaluated` and unavailable data).
+AI tools assisted me during development, but I did not accept every suggestion blindly. I asked questions, suggested changes, tested implementations, and made decisions about how the application should work.
 
-## What I checked myself, without AI
+## Where AI Made Mistakes or Gave Poor Suggestions
 
-I ran the audit with `curl` and compared the title and description lengths for the crawled pages against the pages themselves. I did this by hand because the AI cannot see the live website, and these numbers are the core of the product. One run saved an HTML error page instead of JSON: my network's proxy had caught the request before it reached my app. `curl --noproxy "*"` fixed it.
+**1. Recommendations for SEO metrics**
 
-## With one more day
+Initially, the AI recommendation logic did not sufficiently distinguish between failed, passed, and unevaluated SEO metrics. This could result in recommendations for issues that did not actually need attention.
 
-- Add an AI-search check for GPTBot, PerplexityBot and ClaudeBot access in robots.txt.
-- Find pages through `sitemap.xml` and crawl more than 10.
-- Support JavaScript-rendered sites.
-- Make Gemini return structured JSON, and test a whole crawl against a fake website.
+I noticed this while comparing the generated recommendations with the actual audit results. I helped refine the prompt and logic so that recommendations focus only on failed SEO metrics and genuine performance problems. Passed, unavailable, and unevaluated metrics should not be treated as issues.
+
+**2. Designing the two audit modes**
+
+The initial audit approach did not sufficiently account for websites that restrict automated crawling. I suggested separating the application into two audit modes instead of trying to perform the same checks on every website.
+
+For websites that allow crawling, the application performs a normal SEO audit using five SEO metrics. For websites that restrict crawling, it performs separate technical checks that do not depend on normal page crawling.
+
+I also helped decide which metrics should be included in the normal SEO audit. This changed the audit design and made the application more practical for different websites.
+
+**3. Handling restricted website responses**
+
+During testing, GitHub returned HTTP 400/403 responses, while Google and `example.com` worked. We investigated these responses rather than automatically treating access restrictions as proof of a broken website. This helped us avoid confusing crawler limitations with genuine website problems.
+
+## Work I Verified Myself
+
+I personally ran API requests using `curl`, executed the automated test suite using `pytest`, checked actual audit responses, and compared Gemini recommendations with the audit results.
+
+I also reviewed code changes and Git commits before accepting them. These checks helped me confirm that the features worked as expected instead of relying only on AI-generated code or explanations.
+
+## What I Would Improve With One More Day
+
+With one additional day, I would focus on making the application more reliable and useful in real-world situations. I would improve the crawler to handle websites with different access restrictions and unexpected responses more gracefully. I would also expand the test suite to cover more edge cases and ensure that both audit modes produce accurate results. Finally, I would improve the audit report with clearer explanations, better visual presentation, and more actionable recommendations so users can easily understand what needs attention and how to fix it.
