@@ -190,7 +190,24 @@ The application evaluates five SEO metrics.
 
 Each metric produces an evaluation result.
 
-The application calculates the overall SEO score from the evaluated metrics. The score is separate from the PageSpeed performance score.
+Each metric gets two results:
+
+- **Status:** `passed` only if every crawled page passes (strict).
+- **Score (0-100):** the percentage of pages that pass. For broken links it is 100 minus the percentage of unique internal links that are broken.
+
+The **overall SEO score** is the weighted average of the five metric scores. The weights are my own judgement because the assignment gives no formula:
+
+| Metric | Weight |
+| --- | ---: |
+| Title and Description | 25 |
+| Broken Internal Links | 25 |
+| Indexability | 20 |
+| Heading Structure | 15 |
+| Structured Data | 15 |
+
+The score is calculated by the application's code. Gemini never produces or changes any number. The score is separate from the PageSpeed performance score.
+
+In technical audit mode (when crawling is not allowed) the score is simply the share of technical checks that passed, and the response marks this with `"method": "pass_count"`.
 
 ## 9. PageSpeed Analysis and Core Web Vitals
 
@@ -261,7 +278,7 @@ Follow these steps to run the project locally.
 ### Step 1: Clone the repository
 
 ```bash
-git clone <your-repository-url>
+git clone https://github.com/NavyaMaragoni/ai-marketing-intelligence.git
 ```
 
 ### Step 2: Open the project directory
@@ -336,7 +353,7 @@ python -m pytest -v
 
 The tests cover important application functionality, including API behaviour and AI recommendation generation.
 
-At the time of writing, all **33 tests pass**.
+All tests should pass. The tests never call the real PageSpeed or Gemini APIs (see `tests/conftest.py`).
 
 ## 15. Sample Audit Results
 
@@ -348,7 +365,7 @@ The following is an example of the results from one test run. Actual results may
 |---|---|
 | Audit Mode | SEO Audit |
 | Pages Crawled | 1 |
-| SEO Score | 20/100 |
+| SEO Score             | Varies by run (see RESULTS.md for the GitHub audit) |
 | Broken Internal Links | Passed |
 | Mobile Performance | 100 |
 | Desktop Performance | 100 |
@@ -359,6 +376,13 @@ The following is an example of the results from one test run. Actual results may
 Gemini generated recommendations for the SEO metrics that failed and did not treat the unavailable INP value as a failure.
 
 ## 16. Limitations and Future Improvements
+
+Known limits of the current version:
+
+- Only the first 10 pages are crawled, so the results describe a sample of the website.
+- The crawler reads raw HTML and does not run JavaScript.
+- Some websites return 400 or 403 to automated requests. Each failing link is confirmed with a normal GET request, but a site that blocks bots can still be reported as having broken links.
+- URLs that point to `localhost` or private IP addresses are rejected. Public domain names that resolve to private addresses are not checked.
 
 The current version provides basic website crawling, SEO analysis, performance measurement, and AI recommendations. There are still areas where the project can be improved.
 

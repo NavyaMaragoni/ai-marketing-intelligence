@@ -56,24 +56,31 @@ def test_metadata_length_boundaries():
         max_title, max_description
     )["meta_description"]["passed"] is True
 
+@patch("app.crawler.time.sleep")
 @patch("app.crawler.requests.head")
-def test_check_link_success(mock_head):
+def test_check_link_success(mock_head, mock_sleep):
     mock_head.return_value = Mock(status_code=200)
 
     result = check_link("https://example.com")
 
     assert result == 200
     mock_head.assert_called_once()
+@patch("app.crawler.time.sleep")
+@patch("app.crawler.requests.get")
 @patch("app.crawler.requests.head")
-def test_check_link_not_found(mock_head):
+def test_check_link_not_found(mock_head, mock_get, mock_sleep):
     mock_head.return_value = Mock(status_code=404)
+    mock_get.return_value = Mock(status_code=404)
 
     result = check_link("https://example.com/missing")
 
     assert result == 404
+@patch("app.crawler.time.sleep")
+@patch("app.crawler.requests.get")
 @patch("app.crawler.requests.head")
-def test_check_link_server_error(mock_head):
+def test_check_link_server_error(mock_head, mock_get, mock_sleep):
     mock_head.return_value = Mock(status_code=500)
+    mock_get.return_value = Mock(status_code=500)
 
     result = check_link("https://example.com/server-error")
 
@@ -389,7 +396,7 @@ def test_audit_uses_technical_mode_when_crawling_disallowed(monkeypatch):
     assert "pages" not in data
 @patch("app.main.build_technical_metrics")
 @patch("app.main.check_robots_txt")
-def test_audit_uses_technical_mode_when_crawling_disallowed(
+def test_technical_mode_returns_expected_checks(
     mock_robots,
     mock_metrics
 ):

@@ -253,3 +253,10 @@ footer {
 .status-not_available {
     color: #64748b;
 }
+
+
+/* Per-page title and description table */
+.table-wrap { overflow-x: auto; }
+#pages-table { width: 100%; border-collapse: collapse; margin-bottom: 1.5rem; }
+#pages-table th, #pages-table td { text-align: left; padding: 0.5rem 0.75rem; border-bottom: 1px solid #ddd; word-break: break-all; }
+#recommendations-content { white-space: pre-wrap; }

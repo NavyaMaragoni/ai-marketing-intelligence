@@ -1,4 +1,5 @@
 import json
+import time
 import requests
 from concurrent.futures import ThreadPoolExecutor
 from bs4 import BeautifulSoup
@@ -9,6 +10,31 @@ from app.seo_metrics import (
     analyze_heading_structure,
     analyze_structured_data
 )
+REQUEST_DELAY = 0.2      # seconds to wait before each request (politeness)
+MAX_LINK_WORKERS = 5     # parallel link checks (was 10)
+
+
+def host_without_www(url):
+    host = (urlparse(url).hostname or "").lower()
+    return host[4:] if host.startswith("www.") else host
+
+
+def same_site(url_a, url_b):
+    """True if both URLs are on the same site; www.site.com and site.com count as the same."""
+    return host_without_www(url_a) == host_without_www(url_b)
+
+
+NON_HTML_EXTENSIONS = (
+    ".pdf", ".jpg", ".jpeg", ".png", ".gif", ".svg", ".webp", ".ico",
+    ".zip", ".mp4", ".mp3", ".css", ".js", ".xml", ".json", ".woff", ".woff2",
+)
+
+
+def is_html_page_url(url):
+    """False for links that are files (PDF, image, ...) so we do not crawl them as pages."""
+    return not urlparse(url).path.lower().endswith(NON_HTML_EXTENSIONS)
+
+
 def normalize_url(url):
     parsed = urlparse(url)
 
@@ -61,13 +87,11 @@ def parse_page(html, base_url):
         for tag in soup.find_all("a", href=True)
     ]
 
-    base_domain = urlparse(base_url).netloc
-
     internal_links = []
     external_links = []
 
     for link in all_links:
-        if urlparse(link).netloc == base_domain:
+        if same_site(link, base_url):
             internal_links.append(link)
         else:
             external_links.append(link)
@@ -113,9 +137,15 @@ def parse_page(html, base_url):
         "invalid_json_count": invalid_json_count
     }
 def check_link(url):
+    """Return the HTTP status of a link, or None if it could not be reached.
+
+    HEAD is cheap but some servers answer it wrongly, so ANY error status
+    (>= 400) or failure is confirmed with a normal GET before we trust it.
+    """
     headers = {
         "User-Agent": "AI-Marketing-Intelligence-Bot/1.0 (SEO audit tool)"
     }
+    time.sleep(REQUEST_DELAY)
 
     try:
         response = requests.head(
@@ -124,32 +154,50 @@ def check_link(url):
             timeout=10,
             allow_redirects=True
         )
+        if response.status_code < 400:
+            return response.status_code
+    except requests.RequestException:
+        pass  # fall through and confirm with GET
 
-        if response.status_code in [403, 405, 501]:
-            response = requests.get(
-                url,
-                headers=headers,
-                timeout=10,
-                allow_redirects=True
-            )
-
-        return response.status_code
-
+    try:
+        response = requests.get(
+            url,
+            headers=headers,
+            timeout=10,
+            allow_redirects=True,
+            stream=True
+        )
+        status_code = response.status_code
+        response.close()
+        return status_code
     except requests.RequestException:
         return None
 
-def find_broken_links(internal_links, source_page):
+
+def find_broken_links(internal_links, source_page, cache=None):
+    """Check EVERY unique internal link on a page.
+
+    cache: dict shared across pages so a link used on many pages is checked once.
+    A link is broken if it returns 4xx/5xx, or cannot be reached (status None).
+    """
+    if cache is None:
+        cache = {}
+    unique_links = list(dict.fromkeys(internal_links))
+    to_check = [link for link in unique_links if link not in cache]
+
+    if to_check:
+        with ThreadPoolExecutor(max_workers=MAX_LINK_WORKERS) as executor:
+            for link, status_code in zip(to_check, executor.map(check_link, to_check)):
+                cache[link] = status_code
+
     broken_links = []
-    internal_links = list(dict.fromkeys(internal_links))[:30]
-
-    with ThreadPoolExecutor(max_workers=10) as executor:
-        results = executor.map(check_link, internal_links)
-
-    for link, status_code in zip(internal_links, results):
-        if status_code is not None and status_code >= 400:
+    for link in unique_links:
+        status_code = cache[link]
+        if status_code is None or status_code >= 400:
             broken_links.append({
                 "url": link,
                 "status_code": status_code,
+                "error": "unreachable" if status_code is None else None,
                 "source_page": source_page
             })
 
@@ -175,7 +223,7 @@ def crawl_website(start_url, max_pages=10):
     to_visit = [start_url]
     results = []
 
-    base_domain = urlparse(start_url).netloc
+    link_cache = {}   # link -> status, shared by all pages
 
     while to_visit and len(visited) < max_pages:
         current_url = to_visit.pop(0)
@@ -193,6 +241,7 @@ def crawl_website(start_url, max_pages=10):
                 "crawl_skipped": True
             })
             continue
+        time.sleep(REQUEST_DELAY)
         try:
             html = fetch_page(current_url)
         except requests.RequestException:
@@ -218,7 +267,8 @@ def crawl_website(start_url, max_pages=10):
 
         broken_links = find_broken_links(
             page_data["internal_links"],
-            current_url
+            current_url,
+            link_cache
         )
 
         page_data["broken_links"] = broken_links
@@ -227,7 +277,8 @@ def crawl_website(start_url, max_pages=10):
 
         for link in page_data["internal_links"]:
             if (
-                urlparse(link).netloc == base_domain
+                same_site(link, start_url)
+                and is_html_page_url(link)
                 and link not in visited
                 and link not in to_visit
             ):

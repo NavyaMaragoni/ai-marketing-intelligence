@@ -1,4 +1,5 @@
 
+import logging
 import socket
 import requests
 
@@ -13,6 +14,9 @@ from app.crawler import crawl_website
 from app.seo_metrics import calculate_seo_score, check_robots_txt
 from app.llm_recommendations import generate_recommendations
 from app.pagespeed import analyze_pagespeed
+from app.validation import UnsafeURLError, check_public_host
+
+logger = logging.getLogger(__name__)
 
 class AuditRequest(BaseModel):
     url: HttpUrl
@@ -215,6 +219,19 @@ def build_technical_metrics(website_url):
 # SEO Metrics
 # -------------------------------
 
+def percent(part, total):
+    return round(100 * part / total, 1) if total else 0.0
+
+
+def page_is_indexable(page):
+    return (
+        not page["noindex"]
+        and page["canonical_url"] is not None
+        and urlparse(page["canonical_url"]).netloc
+        == urlparse(page["url"]).netloc
+    )
+
+
 def build_website_metrics(pages):
     crawled_pages = [
         page for page in pages
@@ -230,11 +247,16 @@ def build_website_metrics(pages):
             "structured_data": {"status": "not_evaluated"}
         }
 
+    total_pages = len(crawled_pages)
+
+    # Status = pass only if EVERY page passes (strict).
+    # Score = % of pages that pass (so one bad page is not the same as all bad).
+
     # 1. Title and meta description
-    title_passed = all(
-        page["seo_analysis"]["title"]["passed"]
+    title_pass_count = sum(
+        1 for page in crawled_pages
+        if page["seo_analysis"]["title"]["passed"]
         and page["seo_analysis"]["meta_description"]["passed"]
-        for page in crawled_pages
     )
 
     # 2. Broken internal links
@@ -243,45 +265,131 @@ def build_website_metrics(pages):
         for page in crawled_pages
         for link in page["broken_links"]
     ]
-
-    # 3. Indexability
-    indexability_passed = all(
-        not page["noindex"]
-        and page["canonical_url"] is not None
-        and urlparse(page["canonical_url"]).netloc
-        == urlparse(page["url"]).netloc
+    unique_links = {
+        link
         for page in crawled_pages
+        for link in page.get("internal_links", [])
+    }
+    unique_broken = {link["url"] for link in broken_links}
+    broken_score = (
+        max(0.0, round(100 * (1 - len(unique_broken) / len(unique_links)), 1))
+        if unique_links else 100.0
     )
 
+    # 3. Indexability
+    indexable_count = sum(1 for page in crawled_pages if page_is_indexable(page))
+
     # 4. Heading structure
-    headings_passed = all(
-        page["heading_analysis"]["passed"]
-        for page in crawled_pages
+    headings_count = sum(
+        1 for page in crawled_pages
+        if page["heading_analysis"]["passed"]
     )
 
     # 5. Structured data
-    structured_data_passed = all(
-        page["structured_data_analysis"]["passed"]
-        for page in crawled_pages
+    structured_count = sum(
+        1 for page in crawled_pages
+        if page["structured_data_analysis"]["passed"]
     )
 
     return {
         "title_and_description": {
-            "status": "passed" if title_passed else "failed"
+            "status": "passed" if title_pass_count == total_pages else "failed",
+            "score": percent(title_pass_count, total_pages),
+            "pages_passed": title_pass_count,
+            "pages_checked": total_pages
         },
         "broken_internal_links": {
             "status": "failed" if broken_links else "passed",
+            "score": broken_score,
+            "unique_links_checked": len(unique_links),
+            "unique_broken_links": len(unique_broken),
             "issues": broken_links
         },
         "indexability": {
-            "status": "passed" if indexability_passed else "failed"
+            "status": "passed" if indexable_count == total_pages else "failed",
+            "score": percent(indexable_count, total_pages),
+            "pages_passed": indexable_count,
+            "pages_checked": total_pages
         },
         "heading_structure": {
-            "status": "passed" if headings_passed else "failed"
+            "status": "passed" if headings_count == total_pages else "failed",
+            "score": percent(headings_count, total_pages),
+            "pages_passed": headings_count,
+            "pages_checked": total_pages
         },
         "structured_data": {
-            "status": "passed" if structured_data_passed else "failed"
+            "status": "passed" if structured_count == total_pages else "failed",
+            "score": percent(structured_count, total_pages),
+            "pages_passed": structured_count,
+            "pages_checked": total_pages
         }
+    }
+
+
+def build_evidence(pages, limit=5):
+    """Facts measured by the crawler about the pages that failed.
+
+    This is sent to the LLM so its advice is specific. The LLM can only
+    read these facts; it cannot change them or the score.
+    Uses .get() everywhere so a missing field can never break the audit.
+    """
+    crawled = [p for p in pages if not p.get("crawl_skipped")]
+
+    def failing(passes, describe):
+        return [describe(p) for p in crawled if not passes(p)][:limit]
+
+    def title_row(p):
+        a = p.get("seo_analysis", {})
+        title, meta = a.get("title", {}), a.get("meta_description", {})
+        return {
+            "url": p.get("url"),
+            "title_length": title.get("length", 0),
+            "title_ok": title.get("passed", False),
+            "meta_description_length": meta.get("length", 0),
+            "meta_description_ok": meta.get("passed", False),
+        }
+
+    def index_row(p):
+        return {
+            "url": p.get("url"),
+            "noindex": p.get("noindex"),
+            "canonical_url": p.get("canonical_url"),
+        }
+
+    def heading_row(p):
+        h = p.get("heading_analysis", {})
+        return {
+            "url": p.get("url"),
+            "h1_count": h.get("h1_count"),
+            "h2_count": h.get("h2_count"),
+            "empty_headings": len(h.get("empty_headings", [])),
+        }
+
+    def data_row(p):
+        d = p.get("structured_data_analysis", {})
+        return {
+            "url": p.get("url"),
+            "json_ld_blocks_found": d.get("valid_json_count", 0),
+            "invalid_json_ld_blocks": d.get("invalid_json_count", 0),
+            "schema_types": d.get("schema_types", []),
+        }
+
+    def title_and_meta_pass(p):
+        a = p.get("seo_analysis", {})
+        return (
+            a.get("title", {}).get("passed", False)
+            and a.get("meta_description", {}).get("passed", False)
+        )
+
+    return {
+        "pages_checked": len(crawled),
+        "note": f"At most {limit} failing pages are listed per metric.",
+        "title_and_description": failing(title_and_meta_pass, title_row),
+        "indexability": failing(page_is_indexable, index_row),
+        "heading_structure": failing(
+            lambda p: p.get("heading_analysis", {}).get("passed", False), heading_row),
+        "structured_data": failing(
+            lambda p: p.get("structured_data_analysis", {}).get("passed", False), data_row),
     }
 
 
@@ -289,18 +397,29 @@ def build_website_metrics(pages):
 # AI Recommendations
 # -------------------------------
 
-def get_ai_recommendations(metrics, audit_mode, pagespeed_results):
+def get_ai_recommendations(metrics, audit_mode, pagespeed_results, evidence=None):
     try:
-        return {
-            "status": "generated",
-            "content": generate_recommendations(
+        if evidence is None:
+            content = generate_recommendations(
                 metrics,
                 audit_mode,
                 pagespeed_results
             )
+        else:
+            content = generate_recommendations(
+                metrics,
+                audit_mode,
+                pagespeed_results,
+                evidence
+            )
+
+        return {
+            "status": "generated",
+            "content": content
         }
 
     except Exception:
+        logger.exception("Gemini recommendation request failed")
         return {
             "status": "unavailable",
             "message": (
@@ -332,7 +451,12 @@ def get_pagespeed_results(website_url):
 @app.post("/audit")
 def audit_website(request: AuditRequest):
     website_url = str(request.url)
-    pagespeed_results = get_pagespeed_results(website_url)
+
+    # Reject localhost / private addresses before doing any network work
+    try:
+        check_public_host(website_url)
+    except UnsafeURLError as error:
+        raise HTTPException(status_code=422, detail=str(error))
 
     try:
         robots_result = check_robots_txt(website_url)
@@ -342,6 +466,9 @@ def audit_website(request: AuditRequest):
                 status_code=502,
                 detail="Unable to determine website crawling permissions."
             )
+
+        # PageSpeed is slow, so run it only after we know the site is reachable
+        pagespeed_results = get_pagespeed_results(website_url)
 
         # Mode 2: Crawling is disallowed
         if robots_result["allowed"] is False:
@@ -375,7 +502,8 @@ def audit_website(request: AuditRequest):
         recommendations = get_ai_recommendations(
             metrics,
             "seo_audit",
-            pagespeed_results
+            pagespeed_results,
+            build_evidence(pages)
         )
 
         return {

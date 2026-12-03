@@ -1,6 +1,22 @@
 from urllib.robotparser import RobotFileParser
 import requests
 from urllib.parse import urlparse
+
+# Pass rules from the assignment
+TITLE_MIN, TITLE_MAX = 30, 60
+META_MIN, META_MAX = 70, 160
+
+# Importance of each metric in the overall score (adds up to 100).
+# These weights are my own judgement; there is no official formula.
+SCORE_WEIGHTS = {
+    "title_and_description": 25,
+    "broken_internal_links": 25,
+    "indexability": 20,
+    "heading_structure": 15,
+    "structured_data": 15,
+}
+
+
 def analyze_title_and_description(title, meta_description):
     title_length = len(title) if title else 0
     description_length = len(meta_description) if meta_description else 0
@@ -9,12 +25,12 @@ def analyze_title_and_description(title, meta_description):
         "title": {
             "value": title,
             "length": title_length,
-            "passed": 30 <= title_length <= 60
+            "passed": TITLE_MIN <= title_length <= TITLE_MAX
         },
         "meta_description": {
             "value": meta_description,
             "length": description_length,
-            "passed": 70 <= description_length <= 160
+            "passed": META_MIN <= description_length <= META_MAX
         }
     }
 
@@ -117,11 +133,17 @@ def analyze_structured_data(structured_data, invalid_json_count):
         "passed": len(schema_types) > 0 and invalid_json_count == 0
     }
 def calculate_seo_score(metrics):
-    evaluated_metrics = [
-        result
-        for result in metrics.values()
+    """Overall score out of 100, calculated by code (never by the LLM).
+
+    - If every evaluated metric has a percentage "score" (the normal SEO audit),
+      the result is the weighted average of those percentages.
+    - Otherwise (technical audit), it is the share of checks that passed.
+    """
+    evaluated_metrics = {
+        name: result
+        for name, result in metrics.items()
         if result["status"] in ["passed", "failed"]
-    ]
+    }
 
     if not evaluated_metrics:
         return {
@@ -130,19 +152,41 @@ def calculate_seo_score(metrics):
             "total_metrics": len(metrics)
         }
 
+    can_weight = all(
+        name in SCORE_WEIGHTS and "score" in result
+        for name, result in evaluated_metrics.items()
+    )
+
+    if can_weight:
+        total_weight = sum(SCORE_WEIGHTS[name] for name in evaluated_metrics)
+        weighted_sum = sum(
+            result["score"] * SCORE_WEIGHTS[name]
+            for name, result in evaluated_metrics.items()
+        )
+
+        return {
+            "score": round(weighted_sum / total_weight, 1),
+            "method": "weighted_percentages",
+            "evaluated_metrics": len(evaluated_metrics),
+            "total_metrics": len(metrics),
+            "breakdown": {
+                name: {
+                    "score": result["score"],
+                    "weight": SCORE_WEIGHTS[name]
+                }
+                for name, result in evaluated_metrics.items()
+            }
+        }
+
     passed_count = sum(
         1
-        for result in evaluated_metrics
+        for result in evaluated_metrics.values()
         if result["status"] == "passed"
     )
 
-    score = round(
-        (passed_count / len(evaluated_metrics)) * 100,
-        2
-    )
-
     return {
-        "score": score,
+        "score": round((passed_count / len(evaluated_metrics)) * 100, 2),
+        "method": "pass_count",
         "evaluated_metrics": len(evaluated_metrics),
         "total_metrics": len(metrics)
     }

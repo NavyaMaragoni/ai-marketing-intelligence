@@ -165,6 +165,36 @@ function displayPageSpeed(data) {
     });
 }
 
+function displayPagesTable(pages) {
+    const container = document.getElementById("pages-container");
+    const body = document.querySelector("#pages-table tbody");
+    body.replaceChildren();
+
+    const rows = (pages || []).filter(page => page.seo_analysis);
+    container.hidden = rows.length === 0;
+
+    rows.forEach(page => {
+        const title = page.seo_analysis.title;
+        const description = page.seo_analysis.meta_description;
+        const passed = title.passed && description.passed;
+
+        const row = document.createElement("tr");
+        [
+            page.url,
+            title.length,
+            description.length,
+            passed ? "Passed" : "Failed"
+        ].forEach(value => {
+            const cell = document.createElement("td");
+            cell.textContent = value;
+            row.appendChild(cell);
+        });
+        row.lastChild.className = passed ? "status-passed" : "status-failed";
+        body.appendChild(row);
+    });
+}
+
+
 function displayResults(data) {
     resultsSection.hidden = false;
 
@@ -184,6 +214,7 @@ function displayResults(data) {
     }`;
 
     displayMetrics(data.metrics);
+    displayPagesTable(data.pages);
     displayPageSpeed(data.pagespeed);
     const recommendations = data.recommendations || {};
 
@@ -220,9 +251,11 @@ auditForm.addEventListener("submit", async (event) => {
         const data = await response.json();
 
         if (!response.ok) {
-            throw new Error(
-                data.detail || "Unable to analyze this website."
-            );
+            const detail = Array.isArray(data.detail)
+                ? data.detail.map(item => item.msg).join(" ")
+                : data.detail;
+
+            throw new Error(detail || "Unable to analyze this website.");
         }
 
         displayResults(data);
