@@ -1,15 +1,32 @@
 # Project Results – AI Marketing Intelligence Assistant
 
+This document shows the two websites I chose to test the application, why I chose them, and the audit report the app produced for each.
+
+I deliberately picked **one website that welcomes crawlers** and **one that forbids them**, because the application has two audit modes and a good test should exercise both.
+
+| | Website 1: GitHub | Website 2: LinkedIn |
+|---|---|---|
+| URL | https://github.com | https://www.linkedin.com |
+| Crawling | Allowed | Not allowed |
+| Audit mode triggered | SEO Audit | Technical Audit |
+| Score | 20/100 (weighted SEO score) | 80/100 (technical checks passed) |
+
+---
+
+# Part 1: GitHub (Crawlable Website)
+
 ## 1. Website Selected
 
 **Website:** GitHub
 **URL:** https://github.com
+**Audit mode:** SEO Audit (crawling allowed)
 
 ### Why I Chose GitHub
 
-I chose GitHub because it is a widely used platform for software development and collaboration. It provides products and services such as GitHub Repositories, GitHub Actions, and GitHub Copilot.
-
-It is a useful example for this project because its website contains different types of content and links. Auditing it demonstrates how the application evaluates SEO factors and website performance on a real product website.
+- **It is a real test, not a toy.** GitHub is one of the most visited developer platforms in the world. Testing on a site of that size shows how the application behaves on a real product website, not only on a simple page like `example.com`.
+- **It has varied content.** Product pages (Copilot, Actions, Codespaces), security pages and a login page give the crawler many different pages, titles, descriptions and links to evaluate.
+- **It teaches the app humility.** GitHub's servers answered some automated link checks with HTTP 400 and 403 even though the pages work for people. Investigating this showed me the difference between a genuinely broken link and a site that restricts bots, and it shaped how the app reports link problems.
+- **It is personal.** The people who use GitHub are developers, which is the same community this project belongs to. Auditing the platform that will host this project felt fitting.
 
 ## 2. SEO Audit Results
 
@@ -161,7 +178,95 @@ The AI generates suggestions only. It does not modify the website, calculate SEO
 
 ![AI Recommendations - Part 2](docs/images/github-ai-recommendations-2.png)
 
-## 5. Testing and Verification
+---
+
+# Part 2: LinkedIn (Non-Crawlable Website)
+
+## 5. Website Selected
+
+**Website:** LinkedIn
+**URL:** https://www.linkedin.com
+**Audit mode:** Technical Audit (crawling not allowed)
+
+### Why I Chose LinkedIn
+
+- **It says "no" to crawlers, loudly.** LinkedIn's `robots.txt` file contains **4,481 disallow rules**, and it ends with a rule that closes the whole site to any crawler that is not specifically named: `User-agent: *` followed by `Disallow: /`. It also states that using automated means to access LinkedIn without permission is prohibited. That makes it a clear, real-world example of a website that must not be crawled.
+- **It tests the part of the app that matters most.** Anyone can audit a site that is open to crawlers. The harder question is what a tool does when a site says no. A weaker tool would scrape anyway, or crash. This application respects the rule, switches to **Technical Audit** mode, and still delivers a useful report.
+- **It shows responsible engineering.** A marketing tool that ignores a website's crawling rules can cause legal and ethical problems for its users. Choosing LinkedIn lets me demonstrate that the application was designed to respect `robots.txt` and not just to collect as much data as possible.
+- **It proves the second audit mode works on a famous site.** LinkedIn is a site every recruiter already knows. Seeing the app handle it gracefully, with a score, technical checks, performance numbers and AI recommendations, shows the design works outside a simple demo.
+
+Choosing one open site and one closed site means the two audit modes are tested against two real websites.
+
+## 6. Technical Audit Results
+
+I entered the LinkedIn URL into the application. Because crawling is not allowed, the application did not crawl pages. It ran the technical checks that do not need crawling.
+
+**Overall Score: 80/100**
+**Audit type:** Technical Audit
+
+The score is the share of technical checks that passed: 4 of 5 checks passed, so 80%. This is a different calculation from the weighted SEO score used in the SEO Audit, so the two scores should not be compared directly.
+
+| Technical Check | Result | Details |
+|---|---|---|
+| HTTPS | Passed | The site is available and responded with status 200. |
+| Sitemap | Failed | The sitemap request returned status 404. |
+| Server | Passed | The server is available and responded with status 200. |
+| DNS | Passed | The domain resolved to an IP address. |
+| Robots.txt | Passed | The file is available (status 200) with 4,481 disallow rules and no sitemap declared. |
+
+**What the Robots.txt result means:** the check passes because the file exists and can be read. The 4,481 disallow rules are exactly the reason the application chose Technical Audit mode.
+
+### Technical Audit Screenshots
+
+![LinkedIn Audit Overview](docs/images/linkedin-audit-overview.png)
+
+![LinkedIn Technical Metrics](docs/images/linkedin-technical-metrics.png)
+
+## 7. PageSpeed Results for LinkedIn
+
+PageSpeed analysis does not depend on crawling, so it still works in Technical Audit mode.
+
+| Metric | Mobile | Desktop |
+|---|---:|---|
+| Performance Score | 81/100 | Not available in this run |
+| Largest Contentful Paint (LCP) | 3,569 ms (Needs Improvement) | Not available in this run |
+| Interaction to Next Paint (INP) | Not Available | Not available in this run |
+| Cumulative Layout Shift (CLS) | 0.041 (Good) | Not available in this run |
+
+The desktop analysis showed the message "PageSpeed analysis is temporarily unavailable" during this run. The application handled this by reporting it and continuing with the rest of the audit, instead of failing. This is useful evidence of graceful error handling when an external API does not respond.
+
+## 8. AI-Generated Recommendations for LinkedIn
+
+Even without crawling, Gemini produced recommendations from the technical results and the mobile PageSpeed data.
+
+1. **Fix the missing XML sitemap:** publish a valid sitemap, because the sitemap request returned a 404 status. Search engines use a sitemap to discover and index pages efficiently.
+2. **Improve mobile Largest Contentful Paint:** reduce LCP from 3,569 milliseconds to under 2,500 milliseconds so mobile visitors see the main content sooner.
+3. **Boost the mobile performance score:** raise the Lighthouse performance score from 81 to 90 or higher by optimizing mobile site resources.
+
+The recommendations focus on the failed sitemap check and the mobile performance results. Passed checks and the unavailable INP value were not treated as problems.
+
+### AI Recommendations Screenshot
+
+![LinkedIn AI Recommendations](docs/images/linkedin-ai-recommendations.png)
+
+---
+
+# Part 3: Comparing the Two Audits
+
+| | GitHub (crawlable) | LinkedIn (non-crawlable) |
+|---|---|---|
+| Audit mode | SEO Audit | Technical Audit |
+| Pages crawled | 10 | 0 (crawling not allowed) |
+| What was evaluated | Five SEO metrics across 10 pages | Five technical checks on the site |
+| Score | 20/100 (weighted SEO score) | 80/100 (technical checks passed) |
+| PageSpeed | Mobile and desktop | Mobile only (desktop unavailable in this run) |
+| AI recommendations | SEO and performance | Sitemap and mobile performance |
+
+**What this shows:** the application adapts to the website. For an open site it gives a detailed page-by-page SEO report. For a closed site it does not break the site's rules. It reports what it can check responsibly and says clearly what it could not evaluate.
+
+---
+
+# Part 4: Testing and Verification
 
 I verified the application through the following steps:
 
@@ -170,26 +275,28 @@ I verified the application through the following steps:
 - Ran an audit on GitHub and checked the returned JSON response.
 - Verified the title and meta description measurements for all 10 crawled pages.
 - Checked all 11 broken-link records and their source pages.
+- Ran an audit on LinkedIn and confirmed the application selected Technical Audit mode.
+- Checked LinkedIn's `robots.txt` to confirm it blocks generic crawlers.
 - Verified mobile and desktop PageSpeed results.
 - Checked that Gemini generated recommendations based on the audit findings.
 - Ran the automated test suite using `pytest`.
 
-**Automated test result: 33 tests passed.**
+These tests verify the implemented application behaviour. The GitHub and LinkedIn audit results in this document are from separate live audit runs.
 
-These tests verify the implemented application behaviour. The GitHub audit results in this document are from a separate live audit run.
+## 9. Limitations Observed
 
-## 6. Limitations Observed
-
-During this audit, I observed a few limitations:
+During these audits, I observed a few limitations:
 
 - Some websites may restrict automated crawling, which can affect the results returned by the crawler.
 - HTTP 400 and 403 responses do not always indicate genuinely broken links.
 - INP is not available through the current lab-based PageSpeed analysis.
+- PageSpeed analysis can be temporarily unavailable, as it was for LinkedIn on desktop.
 - Website performance results can vary depending on network conditions and the time of testing.
-- The audit results represent the pages successfully crawled during this particular run, not necessarily every page on the website.
+- The audit results represent the pages successfully crawled during a particular run, not necessarily every page on the website.
+- The Technical Audit score and the SEO Audit score are calculated differently and are not directly comparable.
 
-## 7. Conclusion
+## 10. Conclusion
 
-The application successfully completed an SEO audit of GitHub and produced an overall SEO score, individual SEO metric results, page-by-page title and meta description measurements, broken-link findings, mobile and desktop PageSpeed results, and AI-generated recommendations.
+The application successfully audited two very different websites. For GitHub it produced an overall SEO score, individual metric results, page-by-page title and meta description measurements, broken-link findings, PageSpeed results and AI-generated recommendations. For LinkedIn it respected the site's crawling rules, switched to Technical Audit mode, and still returned technical checks, performance results and recommendations.
 
-This demonstrates how the AI Marketing Intelligence Assistant combines website crawling, rule-based SEO evaluation, performance analysis, and Gemini AI to help users identify potential website improvement areas.
+This demonstrates how the AI Marketing Intelligence Assistant combines website crawling, rule-based evaluation, performance analysis and Gemini AI, while treating a website's rules about automated access with respect.
