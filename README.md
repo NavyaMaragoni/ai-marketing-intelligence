@@ -62,20 +62,48 @@ The frontend accepts the website URL and sends it to the FastAPI backend. The ba
 The final results are sent back to the frontend and displayed to the user.
 
 ```mermaid
-flowchart TD
-    A["User"] --> B["Frontend"]
-    B --> C["FastAPI Backend"]
-    C --> D["Website Crawler"]
-    C --> E["Technical Audit"]
-    D --> F["SEO Analysis"]
-    F --> G["SEO Score"]
-    C --> H["Google PageSpeed Insights"]
-    G --> I["Gemini AI"]
-    E --> I
-    H --> I
-    I --> J["AI Recommendations"]
-    J --> K["Audit Results"]
-    K --> B
+flowchart TB
+    USER(["User"])
+    UI["<b>Frontend</b><br/>URL form and results dashboard"]
+    VAL["<b>URL validation</b><br/>rejects localhost and private IPs"]
+    MODE{"<b>FastAPI backend</b><br/>Is crawling allowed?"}
+
+    CR["<b>SEO Audit</b><br/>crawler visits up to 10 pages"]
+    SM["<b>SEO Analysis</b><br/>5 metrics and weighted score"]
+    TC["<b>Technical Audit</b><br/>HTTPS, sitemap, server, DNS, robots.txt"]
+    PS["<b>PageSpeed Insights</b><br/>mobile and desktop"]
+
+    ASM["<b>FastAPI backend</b><br/>combines the results"]
+    LLM["<b>Gemini AI</b><br/>writes recommendations<br/>never changes scores"]
+    OUT["<b>Audit Results</b><br/>scores, metrics, performance, advice"]
+
+    USER --> UI
+    UI -->|"audit request"| VAL
+    VAL --> MODE
+    MODE -->|"yes"| CR
+    CR --> SM
+    MODE -->|"no"| TC
+    MODE -->|"both modes"| PS
+    SM --> ASM
+    TC --> ASM
+    PS --> ASM
+    ASM --> LLM
+    LLM --> OUT
+    OUT -->|"shown to user"| UI
+
+    classDef front fill:#dbeafe,stroke:#2563eb,stroke-width:2px,color:#0f172a;
+    classDef rule fill:#fef3c7,stroke:#d97706,stroke-width:2px,color:#0f172a;
+    classDef core fill:#d1fae5,stroke:#059669,stroke-width:2px,color:#0f172a;
+    classDef audit fill:#e5e7eb,stroke:#4b5563,stroke-width:2px,color:#0f172a;
+    classDef ext fill:#ffedd5,stroke:#ea580c,stroke-width:2px,color:#0f172a;
+    classDef ai fill:#e0e7ff,stroke:#4f46e5,stroke-width:2px,color:#0f172a;
+    class UI,OUT front;
+    class VAL rule;
+    class MODE,ASM core;
+    class CR,SM,TC audit;
+    class PS ext;
+    class LLM ai;
+    style USER fill:#f1f5f9,stroke:#64748b,color:#0f172a
 ```
 
 ## 6. Project Folder Structure
